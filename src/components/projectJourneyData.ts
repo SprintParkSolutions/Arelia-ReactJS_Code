@@ -17,6 +17,7 @@ type Inputs = {
   details?: ProjectDetailsResult | null
   leadId?: string
   visits: { leadId: string; report: VisitReport | null }[]
+  opportunityProjects?: { id: string; name: string }[]
   designs?: Design[]
   invoices?: Invoice[]
   budgets?: BudgetResult | null
@@ -57,7 +58,8 @@ export function buildProjectJourneys(input: Inputs): JourneyProject[] {
     const related = relatedRecords
       .find(record => record.leadId === leadId || record.opportunityId === project.convertedOpportunityId)
     const opportunityId = project.convertedOpportunityId || related?.opportunityId
-    const name = related?.opportunityName || input.designs?.find(design => design.opportunityId === opportunityId)?.opportunityName
+    const name = input.opportunityProjects?.find(opportunity => opportunity.id === opportunityId)?.name
+      || related?.opportunityName || input.designs?.find(design => design.opportunityId === opportunityId)?.opportunityName
     return { leadId, opportunityId, name, project }
   })
   const matches = new Map<string, string>()
@@ -153,6 +155,7 @@ export function buildProjectJourneys(input: Inputs): JourneyProject[] {
     return {
       id: project.id,
       name: project.name,
+      convertedProjectName: project.details?.convertedOpportunityId ? project.name?.trim() || undefined : undefined,
       currentStep,
       siteVisitLeadId: project.leadId || visits[0]?.leadId,
       completionPercentage,

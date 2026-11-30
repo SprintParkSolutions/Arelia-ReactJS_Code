@@ -3424,6 +3424,7 @@ export function DashboardPage() {
     details: approvedProjects || projectDetails.result,
     leadId,
     visits: projectSiteVisits,
+    opportunityProjects: designApprovals.result?.success ? designApprovals.result.projects : undefined,
     designs: designApprovals.result?.success ? designApprovals.result.designs : undefined,
     invoices: proformaApprovals.result?.success ? proformaApprovals.result.invoices : undefined,
     budgets: budgetReview.result,

@@ -39,6 +39,7 @@ const milestoneHelp: Record<string, string> = {
 export type JourneyProject = {
   id: string
   name?: string
+  convertedProjectName?: string
   currentStep: number
   completionPercentage?: number
   action?: PendingItem
@@ -90,7 +91,7 @@ export function ProjectJourney({ projects, selectedId, onSelect, onOpenProjectDe
       aria-roledescription={multiple ? 'carousel' : undefined}>
       <header className="projectJourney__header">
         <div>
-          <h2 id="project-journey-title">Your Project Journey</h2>
+          <h2 id="project-journey-title">{project.convertedProjectName ? `Your ${project.convertedProjectName} Journey` : 'Your Project Journey'}</h2>
           <p>See what's completed, what needs your attention, and what comes next.</p>
         </div>
         <div className="projectJourney__headerSide">
