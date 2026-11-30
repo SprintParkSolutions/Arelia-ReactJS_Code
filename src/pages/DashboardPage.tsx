@@ -1,3 +1,4 @@
+import { buildSupportCaseOptions, findCaseProject, findSupportCaseOption, type SupportCaseOption } from "../utils/supportCaseProjects";
 import { ProjectCompletionConfetti } from "../components/ProjectCompletionConfetti";
 import { claimProjectCompletion, projectCompletionMessage, normalizeProjectCompletionNotification } from "../utils/projectCompletion";
 import { getPaymentReminder, paymentReminderDate } from "../utils/paymentReminders";
@@ -660,14 +661,6 @@ function writeSupportCaseProjectMap(
 function formatNotificationCount(count: number) {
   if (count <= 0) return null;
   return count > 99 ? "99+" : String(count);
-}
-
-function normalizeProjectMatchValue(value?: string | null) {
-  return (value || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/-+$/g, "")
-    .toLowerCase();
 }
 
 // Bell trigger + dropdown panel listing notifications, with mark-all-read and clear-all actions.
@@ -2437,7 +2430,7 @@ function CasesTab({
   refreshKey,
 }: {
   contactId: string;
-  projects: Array<{ id: string; name: string }>;
+  projects: SupportCaseOption[];
   onNavigate: (tab: QuickLinkTarget) => void;
   highlightCaseId?: string | null;
   onHighlightHandled?: () => void;
@@ -2526,22 +2519,9 @@ function CasesTab({
   ];
   const visibleCasesByStatus =
     statusFilter === "All" ? cases : statusFilter === "Open" ? openCases : closedCases;
-  const findMatchingProject = (item: SupportCaseRecord) => {
-    const normalizedProjectId = normalizeProjectMatchValue(item.projectId);
-    const normalizedProjectName = normalizeProjectMatchValue(item.projectName);
-    return projects.find((project) => {
-      const projectIdMatch =
-        normalizedProjectId &&
-        normalizeProjectMatchValue(project.id) === normalizedProjectId;
-      const projectNameMatch =
-        normalizedProjectName &&
-        normalizeProjectMatchValue(project.name) === normalizedProjectName;
-      const projectIdLooksLikeName =
-        normalizedProjectId &&
-        normalizeProjectMatchValue(project.name) === normalizedProjectId;
-      return Boolean(projectIdMatch || projectNameMatch || projectIdLooksLikeName);
-    });
-  };
+  const findMatchingProject = (item: SupportCaseRecord) =>
+    findCaseProject(projects, item.projectId, item.projectName);
+  const effectiveProjectFilter = findSupportCaseOption(projects, projectFilter)?.id || "all";
   const resolvedProjectName = (item: SupportCaseRecord) =>
     item.projectName ||
     findMatchingProject(item)?.name ||
@@ -2551,9 +2531,8 @@ function CasesTab({
     ...projects.map((project) => ({ id: project.id, name: project.name })),
   ];
   const visibleCases = visibleCasesByStatus.filter((item) => {
-    if (projectFilter === "all") return true;
-    const matchedProject = findMatchingProject(item);
-    return matchedProject?.id === projectFilter;
+    if (effectiveProjectFilter === "all") return true;
+    return findMatchingProject(item)?.id === effectiveProjectFilter;
   });
 
   return (
@@ -2616,7 +2595,7 @@ function CasesTab({
             </div>
             <FormSelect
               label="Project Filter"
-              value={projectFilter}
+              value={effectiveProjectFilter}
               options={projectOptions.map((project) => ({
                 label: project.name,
                 value: project.id,
@@ -2898,19 +2877,14 @@ export function DashboardPage() {
     projects.find((project) => project.id === selectedProjectId) || projects[0];
   const activeProjectId = activeProject?.id || resolvedProject?.id;
   const activeProjectName = activeProject?.name || resolvedProject?.name;
-  const supportProjectOptions = projects.filter(
-    (project) => project.id && project.id !== project.name && !project.id.startsWith("006"),
+  const supportOptions = buildSupportCaseOptions(
+    [
+      ...projects,
+      ...(resolvedProject?.id ? [{ ...resolvedProject, name: resolvedProject.name || "Project" }] : []),
+      ...(designApprovals.result?.supportProjects || []),
+    ],
+    designApprovals.result?.projects || [],
   );
-  if (resolvedProject?.id && !resolvedProject.id.startsWith("006") &&
-      !supportProjectOptions.some((project) => project.id === resolvedProject.id)) {
-    supportProjectOptions.push({ id: resolvedProject.id, name: resolvedProject.name || "Project" });
-  }
-  const supportOptions: SupportCaseOption[] = [
-    ...supportProjectOptions.map(({ id, name }) => ({ id, name, kind: "project" as const })),
-    ...(designApprovals.result?.projects || [])
-      .filter((opportunity) => !supportProjectOptions.some((project) => project.opportunityId === opportunity.id))
-      .map(({ id, name }) => ({ id, name, kind: "opportunity" as const })),
-  ];
   // mobileProjectStatus and the /mobile/dashboard summary can format the
   // same project's name slightly differently in Salesforce. Payment terms
   // are matched by exact name, so keep the dashboard summary's version
@@ -4330,8 +4304,6 @@ function FormSelect({
 }
 
 // "Contact Support" modal: form to submit a new support case, then shows the returned case reference number.
-type SupportCaseOption = { id: string; name: string; kind: "project" | "opportunity" };
-
 function SupportCaseModal({
   isOpen,
   contactId,
@@ -4357,8 +4329,8 @@ function SupportCaseModal({
   const [error, setError] = useState("");
   const [submittedCase, setSubmittedCase] = useState<{ caseNumber?: string } | null>(null);
   const selectedProject = selectedProjectId
-    ? projects.find((project) => project.id === selectedProjectId)
-    : projects.find((project) => project.id === projectId) || projects[0];
+    ? findSupportCaseOption(projects, selectedProjectId)
+    : findSupportCaseOption(projects, projectId) || projects[0];
   const effectiveSelectedProjectId = selectedProject?.id || "";
 
   useEffect(() => {

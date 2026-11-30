@@ -45,6 +45,7 @@ export type PortalProject = {
 
 export type ContactProjectLookup = {
   id: string
+  opportunityId?: string
   name?: string
   email?: string
   phone?: string
@@ -437,6 +438,7 @@ function normalizeContactProjectLookup(rawProject: unknown): ContactProjectLooku
   return {
     id,
     name: asString(project.projectName || project.name || project.Name),
+    opportunityId: asString(project.opportunityId ?? project.OpportunityId ?? project.Opportunity__c),
   }
 }
 
@@ -713,7 +715,9 @@ export async function getClientPortalDetails({
       projects.push({
         id: asString(dashboardData.projectId || dashboardData.id) || projectLookup?.id || '',
         name: dashboardData.projectName,
-        opportunityId: asString(dashboardData.opportunityId || dashboardData.Opportunity__c),
+        opportunityId: asString(dashboardData.opportunityId || dashboardData.Opportunity__c) ||
+          (projectLookup && (dashboardData.projectId || dashboardData.id || projectLookup.id) === projectLookup.id
+            ? projectLookup.opportunityId : undefined),
         status: progress != null ? `Progress: ${progress}%` : 'Active',
         completionPercentage: progress,
         startDate: asString(dashboardData.startDate),
@@ -726,6 +730,7 @@ export async function getClientPortalDetails({
       projects.push({
         id: projectLookup.id,
         name: projectLookup.name || 'Project',
+        opportunityId: projectLookup.opportunityId,
         status: 'Active',
       })
     }

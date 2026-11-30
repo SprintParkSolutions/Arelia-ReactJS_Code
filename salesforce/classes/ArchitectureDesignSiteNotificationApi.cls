@@ -74,7 +74,11 @@ global without sharing class ArchitectureDesignSiteNotificationApi {
 
         writeJson(200, new Map<String, Object>{
             'success' => true,
-            'data' => new Map<String, Object>{ 'designs' => items, 'projects' => projectItems(ownedOpportunities) }
+            'data' => new Map<String, Object>{
+                'designs' => items,
+                'projects' => projectItems(ownedOpportunities),
+                'supportProjects' => supportProjectItems(opportunityIds)
+            }
         });
     }
 
@@ -253,6 +257,25 @@ global without sharing class ArchitectureDesignSiteNotificationApi {
         for (Opportunity project : projects) items.add(new Map<String, Object>{ 'id' => project.Id, 'name' => project.Name });
         return items;
     }
+    private static List<Object> supportProjectItems(Set<Id> opportunityIds) {
+        List<Object> items = new List<Object>();
+        if (opportunityIds.isEmpty()) return items;
+
+        for (Project__c project : [
+            SELECT Id, Name, Project_Name__c
+            FROM Project__c
+            WHERE Project_Name__c IN :opportunityIds
+            ORDER BY Id
+        ]) {
+            items.add(new Map<String, Object>{
+                'id' => project.Id,
+                'name' => project.Name,
+                'opportunityId' => project.Project_Name__c
+            });
+        }
+        return items;
+    }
+
     private static Id parseId(String value) {
         if (String.isBlank(value)) return null;
         try { return (Id) value; } catch (Exception ignored) { return null; }
