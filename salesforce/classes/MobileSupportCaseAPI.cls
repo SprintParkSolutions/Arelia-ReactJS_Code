@@ -16,6 +16,7 @@ global without sharing class MobileSupportCaseAPI {
         public String subject;
         public String description;
         public String status;
+        public Boolean isClosed;
         public String priority;
         public String category;
         public String createdDate;
@@ -127,7 +128,7 @@ global without sharing class MobileSupportCaseAPI {
             }
 
             for (Case record : [
-                SELECT Id, CaseNumber, Subject, Description, Status, Priority, Type,
+                SELECT Id, CaseNumber, Subject, Description, Status, IsClosed, Priority, Type,
                     CreatedDate, Project__c, Project__r.Name, Opportunity__c, Opportunity__r.Name
                 FROM Case WHERE ContactId = :contactId ORDER BY CreatedDate DESC
             ]) {
@@ -137,6 +138,7 @@ global without sharing class MobileSupportCaseAPI {
                 item.subject = record.Subject;
                 item.description = record.Description;
                 item.status = record.Status;
+                item.isClosed = record.IsClosed;
                 item.priority = record.Priority;
                 item.category = record.Type;
                 item.createdDate = String.valueOf(record.CreatedDate);

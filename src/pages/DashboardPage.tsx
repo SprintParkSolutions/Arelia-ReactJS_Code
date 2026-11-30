@@ -148,7 +148,31 @@ function vendorProgressUpdateMessage(category: string, completion: number, taskU
   return [...taskUpdates, progress].join(" ");
 }
 
+function caseClosedMessage(subject: string) {
+  return `Your support case "${subject}" has been resolved and closed.`;
+}
+
+function caseInProgressMessage(subject: string) {
+  return `The Arelia team is now working on your support case "${subject}." We'll keep you updated on its progress.`;
+}
+
+const CASE_FOLLOW_UP_MESSAGE = "The Arelia team will contact you within 24 hours.";
+
 function renderNotificationMessage(notification: PortalNotification) {
+  if (notification.type === "cases") {
+    const raisedMessage = /^(Your case "[\s\S]+" was successfully raised\.)(?: The Arelia team will contact you within 48 hours\.)?$/.exec(notification.message);
+    if (raisedMessage) {
+      return `${raisedMessage[1]} ${CASE_FOLLOW_UP_MESSAGE}`;
+    }
+    const legacyStatus = /^(\[[^\r\n]*?\]\s+)?Case "([\s\S]+)" status changed from "[^"]*" to "(Closed|Resolved|In Progress)"\.$/i.exec(notification.message);
+    if (legacyStatus) {
+      const [, prefix, subject, status] = legacyStatus;
+      const message = slugifyStatus(status) === "in-progress"
+        ? caseInProgressMessage(subject)
+        : caseClosedMessage(subject);
+      return (prefix || "") + message;
+    }
+  }
   if (notification.type === "vendor") {
     const previousProgress = /^(\[[^\r\n]*?\]\s+)?(.+?) status changed from (?:Not started|In progress|Completed) to (?:Not started|In progress|Completed) \(\d+% to (\d+)%\)\.(?: Updated tasks?: (.+)\.)?$/.exec(notification.message);
     if (previousProgress) {
@@ -294,11 +318,6 @@ type NotificationDocument = {
   downloadUrl: string;
 };
 
-type NotificationCase = {
-  subject: string;
-  status?: string;
-};
-
 type NotificationSnapshot = {
   projectStatus?: string;
   completionPercentage?: number;
@@ -308,7 +327,6 @@ type NotificationSnapshot = {
   vendorTasks: Record<string, { vendorName: string; taskName: string; status?: string }>;
   paymentTerms: Record<string, boolean>;
   documents: NotificationDocument[];
-  cases: Record<string, NotificationCase>;
 };
 
 type NotificationVisibilityFilter = "unread" | "all";
@@ -401,7 +419,7 @@ function writeStoredNotifications(
   );
 }
 
-// Flattens the current project/vendor/payment/document/case state into a
+// Flattens the current project/vendor/payment/document state into a
 // comparable snapshot; diffNotificationSnapshots compares two of these to
 // decide which notifications to raise on the next poll.
 function buildNotificationSnapshot(
@@ -409,7 +427,6 @@ function buildNotificationSnapshot(
   vendorTasksByVendor: Record<string, ProjectVendorTask[]>,
   terms: PaymentTerm[],
   files: ProjectFile[],
-  supportCases: SupportCaseRecord[],
 ): NotificationSnapshot {
   const vendors: Record<string, number> = {};
   const vendorCategories: Record<string, string> = {};
@@ -450,22 +467,6 @@ function buildNotificationSnapshot(
     })
     .filter(Boolean) as NotificationDocument[];
 
-  const cases: Record<string, NotificationCase> = {};
-  // Only include support cases that are relevant to this project. If the
-  // case is tied to a specific project (projectId or projectName), ensure it
-  // matches the provided project; otherwise exclude it to avoid the same case
-  // appearing for every project owned by the same contact.
-  const relevantCases = supportCases.filter((item) => {
-    if (!item) return false;
-    if (!project) return false;
-    if (item.projectId && project.id) return item.projectId === project.id;
-    if (item.projectName) return item.projectName === project.projectName;
-    return false;
-  });
-  relevantCases.forEach((item) => {
-    cases[item.caseId] = { subject: item.subject, status: item.status };
-  });
-
   return {
     projectStatus: project?.projectStatus,
     completionPercentage:
@@ -478,7 +479,6 @@ function buildNotificationSnapshot(
     vendorTasks,
     paymentTerms,
     documents,
-    cases,
   };
 }
 
@@ -500,7 +500,7 @@ type NotificationEntry = CustomerNotificationEntry & {
 
 // Compares two notification snapshots and produces one notification entry
 // per meaningful change: progress/status updates, vendor progress, payments
-// received, new documents, and new/updated support cases.
+// received, and new documents.
 function diffNotificationSnapshots(
   previous: NotificationSnapshot,
   next: NotificationSnapshot,
@@ -601,27 +601,6 @@ function diffNotificationSnapshots(
         .join(", ")}.`,
     });
   }
-
-  Object.entries(next.cases).forEach(([caseId, caseInfo]) => {
-    const prevCase = previous.cases[caseId];
-    if (!prevCase) {
-      entries.push({
-        type: "cases",
-        message: caseInfo.status
-          ? `New case "${caseInfo.subject}" was created (Status: ${caseInfo.status}).`
-          : `New case "${caseInfo.subject}" was created.`,
-        caseId,
-      });
-      return;
-    }
-    if (caseInfo.status && prevCase.status !== caseInfo.status) {
-      entries.push({
-        type: "cases",
-        message: `Case "${caseInfo.subject}" status changed from "${prevCase.status || "Unknown"}" to "${caseInfo.status}".`,
-        caseId,
-      });
-    }
-  });
 
   return entries.map((entry) =>
     annotateNotificationWithProject(entry, projectName),
@@ -2374,8 +2353,73 @@ function NotificationsTab({
 
 // Buckets a case's granular Salesforce status (New, In Progress, Escalated, ...)
 // into the simple Open/Closed view customers filter by.
-function isClosedCaseStatus(status?: string) {
-  return ["closed", "resolved"].includes(slugifyStatus(status));
+function isClosedCase({ isClosed, status }: Pick<SupportCaseRecord, "isClosed" | "status">) {
+  return isClosed ?? ["closed", "resolved"].includes(slugifyStatus(status));
+}
+
+function caseRaisedNotification(subject: string, caseId?: string): PortalNotification {
+  return {
+    id: caseId ? `case-raised:${caseId}` : `case-raised:${Date.now()}`,
+    type: "cases",
+    message: `Your case "${subject}" was successfully raised. ${CASE_FOLLOW_UP_MESSAGE}`,
+    caseId,
+    timestamp: Date.now(),
+    read: false,
+  };
+}
+
+type CaseNotificationSnapshot = Record<string, Pick<SupportCaseRecord, "isClosed" | "status">>;
+
+function caseNotificationSnapshotKey(contactId: string) {
+  return `portalCaseNotificationSnapshot:${contactId}`;
+}
+
+function readCaseNotificationSnapshot(key: string): CaseNotificationSnapshot | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+}
+
+// Seed on the first successful load, then retain the last state of every seen Case.
+function collectCaseNotifications(contactId: string, cases: SupportCaseRecord[]): PortalNotification[] {
+  const key = caseNotificationSnapshotKey(contactId);
+  const previous = readCaseNotificationSnapshot(key);
+  const next = { ...previous };
+  const notifications: PortalNotification[] = [];
+  for (const item of cases) {
+    const oldCase = previous?.[item.caseId];
+    const closed = isClosedCase(item);
+    next[item.caseId] = { isClosed: closed, status: item.status };
+    if (!previous) continue;
+
+    if (!oldCase) {
+      notifications.push(caseRaisedNotification(item.subject, item.caseId));
+    } else if (closed && !isClosedCase(oldCase)) {
+      notifications.push({
+        id: `case-closed:${item.caseId}:${Date.now()}`,
+        type: "cases",
+        message: caseClosedMessage(item.subject),
+        caseId: item.caseId,
+        timestamp: Date.now(),
+        read: false,
+      });
+    } else if (oldCase.status && item.status && oldCase.status !== item.status && !(closed && isClosedCase(oldCase))) {
+      notifications.push({
+        id: `case-status:${item.caseId}:${Date.now()}`,
+        type: "cases",
+        message: slugifyStatus(item.status.trim()) === "in-progress"
+          ? caseInProgressMessage(item.subject)
+          : `Case "${item.subject}" status changed from "${oldCase.status}" to "${item.status}".`,
+        caseId: item.caseId,
+        timestamp: Date.now(),
+        read: false,
+      });
+    }
+  }
+  window.localStorage.setItem(key, JSON.stringify(next));
+  return notifications;
 }
 
 type CaseStatusFilter = "All" | "Open" | "Closed";
@@ -2473,8 +2517,8 @@ function CasesTab({
   if (isLoading)
     return <p className="dashboard-loading">Loading your cases...</p>;
 
-  const openCases = cases.filter((item) => !isClosedCaseStatus(item.status));
-  const closedCases = cases.filter((item) => isClosedCaseStatus(item.status));
+  const openCases = cases.filter((item) => !isClosedCase(item));
+  const closedCases = cases.filter(isClosedCase);
   const statusOptions: Array<{ key: CaseStatusFilter; count: number }> = [
     { key: "All", count: cases.length },
     { key: "Open", count: openCases.length },
@@ -2948,7 +2992,6 @@ export function DashboardPage() {
       if (completedProjects.length > 0) {
         setCompletionCelebration((previous) => previous + 1);
       }
-      const casesList = Array.isArray(supportCases) ? supportCases : [];
       const allEntries: NotificationEntry[] = completedProjects.map((project) => ({
         type: "status",
         message: projectCompletionMessage(project.projectName),
@@ -3010,10 +3053,9 @@ export function DashboardPage() {
             vendorTasksByVendor,
             termsList,
             filesList,
-            casesList,
           );
 
-          // Salesforce's file/case list endpoints can return an incomplete
+          // Salesforce's related list endpoints can return an incomplete
           // result for a single poll (a slow related-list query, a flaky
           // endpoint, a project still resolving) even though nothing actually
           // changed. If we replaced the snapshot outright with that poll's
@@ -3022,7 +3064,7 @@ export function DashboardPage() {
           // — reviving notifications the client had already cleared. Instead we
           // merge each poll's fresh data into the running baseline: fresh values
           // win when present, but nothing already seen is ever dropped, so a
-          // vendor/payment/document/case can only be flagged "new" once, ever.
+          // vendor/payment/document can only be flagged "new" once, ever.
           const nextSnapshot: NotificationSnapshot = {
             projectStatus:
               freshSnapshot.projectStatus ?? previousSnapshot?.projectStatus,
@@ -3053,7 +3095,6 @@ export function DashboardPage() {
               previousSnapshot?.documents || [],
               freshSnapshot.documents,
             ),
-            cases: { ...(previousSnapshot?.cases || {}), ...freshSnapshot.cases },
           };
           writeNotificationSnapshot(keys.snapshot, nextSnapshot);
 
@@ -3117,7 +3158,8 @@ export function DashboardPage() {
         projects: statusRes?.success ? projectsList : previous?.contactId === contactId ? previous.projects : [],
         firstInstallmentPaid: new Set([...(previous?.contactId === contactId ? previous.firstInstallmentPaid : []), ...firstInstallmentPaid]),
       }));
-      if (allEntries.length === 0) return;
+      const caseNotifications = supportCases ? collectCaseNotifications(contactId, supportCases) : [];
+      if (allEntries.length === 0 && caseNotifications.length === 0) return;
 
       setNotifications((prev) => {
         const newEntries: PortalNotification[] = allEntries.map(
@@ -3133,10 +3175,9 @@ export function DashboardPage() {
             read: false,
           }),
         );
-        const merged = [...newEntries, ...prev].slice(
-          0,
-          MAX_STORED_NOTIFICATIONS,
-        );
+        const existingIds = new Set(prev.map((item) => item.id));
+        const newCaseNotifications = caseNotifications.filter((item) => !existingIds.has(item.id));
+        const merged = [...newCaseNotifications, ...newEntries, ...prev].slice(0, MAX_STORED_NOTIFICATIONS);
         writeStoredNotifications(
           getCustomerNotificationStorageKeys(contactId).list,
           merged,
@@ -3424,9 +3465,24 @@ export function DashboardPage() {
         contactId={contactId}
         projectId={activeProjectId}
         projects={supportOptions}
-        onCaseCreated={() =>
-          setSupportCasesRefreshKey((current) => current + 1)
-        }
+        onCaseCreated={(subject, caseId) => {
+          setSupportCasesRefreshKey((current) => current + 1);
+          const notification = caseRaisedNotification(subject, caseId);
+          if (caseId) {
+            const key = caseNotificationSnapshotKey(contactId);
+            const snapshot = readCaseNotificationSnapshot(key);
+            if (snapshot && !snapshot[caseId]) {
+              snapshot[caseId] = { isClosed: false };
+              window.localStorage.setItem(key, JSON.stringify(snapshot));
+            }
+          }
+          setNotifications((previous) => {
+            if (previous.some((item) => item.id === notification.id)) return previous;
+            const updated = [notification, ...previous].slice(0, MAX_STORED_NOTIFICATIONS);
+            writeStoredNotifications(getCustomerNotificationStorageKeys(contactId).list, updated);
+            return updated;
+          });
+        }}
         onClose={() => setIsSupportModalOpen(false)}
       />
 
@@ -4287,7 +4343,7 @@ function SupportCaseModal({
   contactId: string;
   projectId?: string;
   projects: SupportCaseOption[];
-  onCaseCreated?: () => void;
+  onCaseCreated?: (subject: string, caseId?: string) => void;
   onClose: () => void;
 }) {
   const [subject, setSubject] = useState("");
@@ -4369,7 +4425,7 @@ function SupportCaseModal({
           },
         });
       }
-      onCaseCreated?.();
+      onCaseCreated?.(subject.trim(), res.caseId);
     } else {
       console.error("Support case submission failed:", res.message);
       setError(

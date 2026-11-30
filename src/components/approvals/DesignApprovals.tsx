@@ -221,7 +221,7 @@ function DesignCard({ contactId, design, state, highlighted, clientName, onOpenT
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">
-      <strong>What?s next?</strong>
+      <strong>What's Next?</strong>
       <p>The next stage is Proforma Invoice Approval.</p>
       {onOpenTimeline && <button type="button" onClick={onOpenTimeline}><FiCalendar aria-hidden="true" /> View project timeline</button>}
     </footer>}

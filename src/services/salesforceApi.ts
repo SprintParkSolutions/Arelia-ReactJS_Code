@@ -59,6 +59,7 @@ export type SupportCaseRecord = {
   priority?: string
   category?: string
   createdDate?: string
+  isClosed?: boolean
   projectId?: string
   projectName?: string
 }
@@ -296,6 +297,7 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
     priority: asString(item.priority || item.Priority),
     category: asString(item.category || item.Type),
     createdDate: asString(item.createdDate || item.CreatedDate),
+    isClosed: asBoolean(item.isClosed ?? item.IsClosed),
     projectId: asString(
       item.projectId ||
       item.ProjectId ||
