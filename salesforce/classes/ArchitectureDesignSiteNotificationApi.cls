@@ -221,7 +221,7 @@ global without sharing class ArchitectureDesignSiteNotificationApi {
         return result;
     }
 
-    private static List<Opportunity> getAuthorizedOpportunities(Id contactId, Id opportunityId) {
+    public static List<Opportunity> getAuthorizedOpportunities(Id contactId, Id opportunityId) {
         if (contactId == null || contactId.getSObjectType() != Contact.SObjectType) return new List<Opportunity>();
         if (opportunityId != null && opportunityId.getSObjectType() != Opportunity.SObjectType) return new List<Opportunity>();
         List<Contact> contacts = [SELECT Id FROM Contact WHERE Id = :contactId LIMIT 1];

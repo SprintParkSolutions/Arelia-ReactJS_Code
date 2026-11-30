@@ -34,6 +34,7 @@ export type PortalClientRecord = {
 
 export type PortalProject = {
   id: string
+  opportunityId?: string
   name: string
   status?: string
   startDate?: string
@@ -143,6 +144,7 @@ export type PaymentTerm = {
 export type SupportCasePayload = {
   contactId: string
   projectId?: string
+  opportunityId?: string
   subject: string
   description: string
   priority: string
@@ -151,6 +153,7 @@ export type SupportCasePayload = {
 }
 
 export type SupportCaseResponse = {
+  caseNumber?: string
   success: boolean
   caseId?: string
   message?: string
@@ -300,7 +303,8 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
       item.projectLookupId ||
       projectRelation?.id ||
       projectRelation?.projectId ||
-      projectRelation?.Id,
+      projectRelation?.Id ||
+      item.opportunityId,
     ),
     projectName: asString(
       item.projectName ||
@@ -311,7 +315,8 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
       projectRelation?.Name ||
       projectRelation?.name ||
       projectRelation?.projectName ||
-      projectRelation?.Project_Name__c,
+      projectRelation?.Project_Name__c ||
+      item.opportunityName,
     ),
   }
 }
@@ -706,6 +711,7 @@ export async function getClientPortalDetails({
       projects.push({
         id: asString(dashboardData.projectId || dashboardData.id) || projectLookup?.id || '',
         name: dashboardData.projectName,
+        opportunityId: asString(dashboardData.opportunityId || dashboardData.Opportunity__c),
         status: progress != null ? `Progress: ${progress}%` : 'Active',
         completionPercentage: progress,
         startDate: asString(dashboardData.startDate),
@@ -994,6 +1000,7 @@ export async function createSupportCase(
     return {
       success: asBoolean(data?.success) ?? response.ok,
       caseId: asString(data?.caseId),
+      caseNumber: asString(data?.caseNumber),
       message: asString(data?.message),
     }
   } catch (error) {

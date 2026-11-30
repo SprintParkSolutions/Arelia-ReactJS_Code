@@ -2618,10 +2618,6 @@ function CasesTab({
                   </p>
                 </div>
                 <div className="dashboardCaseCard__meta">
-                  <span>
-                    <FiFileText aria-hidden="true" />
-                    {item.caseId}
-                  </span>
                   {item.category ? (
                     <span>
                       <FiLayers aria-hidden="true" />
@@ -2858,6 +2854,19 @@ export function DashboardPage() {
     projects.find((project) => project.id === selectedProjectId) || projects[0];
   const activeProjectId = activeProject?.id || resolvedProject?.id;
   const activeProjectName = activeProject?.name || resolvedProject?.name;
+  const supportProjectOptions = projects.filter(
+    (project) => project.id && project.id !== project.name && !project.id.startsWith("006"),
+  );
+  if (resolvedProject?.id && !resolvedProject.id.startsWith("006") &&
+      !supportProjectOptions.some((project) => project.id === resolvedProject.id)) {
+    supportProjectOptions.push({ id: resolvedProject.id, name: resolvedProject.name || "Project" });
+  }
+  const supportOptions: SupportCaseOption[] = [
+    ...supportProjectOptions.map(({ id, name }) => ({ id, name, kind: "project" as const })),
+    ...(designApprovals.result?.projects || [])
+      .filter((opportunity) => !supportProjectOptions.some((project) => project.opportunityId === opportunity.id))
+      .map(({ id, name }) => ({ id, name, kind: "opportunity" as const })),
+  ];
   // mobileProjectStatus and the /mobile/dashboard summary can format the
   // same project's name slightly differently in Salesforce. Payment terms
   // are matched by exact name, so keep the dashboard summary's version
@@ -3414,11 +3423,7 @@ export function DashboardPage() {
         isOpen={isSupportModalOpen}
         contactId={contactId}
         projectId={activeProjectId}
-        projectName={activeProjectName}
-        projects={projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-        }))}
+        projects={supportOptions}
         onCaseCreated={() =>
           setSupportCasesRefreshKey((current) => current + 1)
         }
@@ -4167,10 +4172,7 @@ export function DashboardPage() {
                 {deferredDashboardTab === "cases" ? (
                   <CasesTab
                     contactId={contactId}
-                    projects={projects.map((project) => ({
-                      id: project.id,
-                      name: project.name,
-                    }))}
+                    projects={supportOptions}
                     onNavigate={handleTabChange}
                     highlightCaseId={highlightCaseId}
                     onHighlightHandled={() => setHighlightCaseId(null)}
@@ -4271,11 +4273,12 @@ function FormSelect({
 }
 
 // "Contact Support" modal: form to submit a new support case, then shows the returned case reference number.
+type SupportCaseOption = { id: string; name: string; kind: "project" | "opportunity" };
+
 function SupportCaseModal({
   isOpen,
   contactId,
   projectId,
-  projectName,
   projects,
   onCaseCreated,
   onClose,
@@ -4283,8 +4286,7 @@ function SupportCaseModal({
   isOpen: boolean;
   contactId: string;
   projectId?: string;
-  projectName?: string;
-  projects: Array<{ id: string; name: string }>;
+  projects: SupportCaseOption[];
   onCaseCreated?: () => void;
   onClose: () => void;
 }) {
@@ -4293,12 +4295,14 @@ function SupportCaseModal({
   const [priority, setPriority] = useState("Medium");
   const [category, setCategory] = useState("General");
   const [otherCategory, setOtherCategory] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState(projectId || "");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [caseId, setCaseId] = useState<string | null>(null);
-  const defaultProjectId = projectId || projects[0]?.id || "";
-  const effectiveSelectedProjectId = selectedProjectId || defaultProjectId;
+  const [submittedCase, setSubmittedCase] = useState<{ caseNumber?: string } | null>(null);
+  const selectedProject = selectedProjectId
+    ? projects.find((project) => project.id === selectedProjectId)
+    : projects.find((project) => project.id === projectId) || projects[0];
+  const effectiveSelectedProjectId = selectedProject?.id || "";
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -4317,7 +4321,7 @@ function SupportCaseModal({
     setOtherCategory("");
     setSelectedProjectId("");
     setError("");
-    setCaseId(null);
+    setSubmittedCase(null);
     onClose();
   };
 
@@ -4332,8 +4336,8 @@ function SupportCaseModal({
       setError("Please describe the category.");
       return;
     }
-    if (!effectiveSelectedProjectId) {
-      setError("Please select a project for this support case.");
+    if (!selectedProject) {
+      setError("Please select a project or opportunity for this support case.");
       return;
     }
 
@@ -4342,7 +4346,8 @@ function SupportCaseModal({
 
     const res = await createSupportCase({
       contactId,
-      projectId: effectiveSelectedProjectId,
+      projectId: selectedProject.kind === "project" ? selectedProject.id : undefined,
+      opportunityId: selectedProject.kind === "opportunity" ? selectedProject.id : undefined,
       subject: subject.trim(),
       description: description.trim(),
       priority,
@@ -4353,17 +4358,14 @@ function SupportCaseModal({
     setIsSubmitting(false);
 
     if (res.success) {
-      setCaseId(res.caseId || "submitted");
+      setSubmittedCase({ caseNumber: res.caseNumber });
       if (contactId && res.caseId) {
         const storedProjectMap = readSupportCaseProjectMap(contactId);
-        const selectedProject = projects.find(
-          (project) => project.id === effectiveSelectedProjectId,
-        );
         writeSupportCaseProjectMap(contactId, {
           ...storedProjectMap,
           [res.caseId]: {
             projectId: effectiveSelectedProjectId,
-            projectName: selectedProject?.name || projectName,
+            projectName: selectedProject.name,
           },
         });
       }
@@ -4425,7 +4427,7 @@ function SupportCaseModal({
                   </div>
 
                   <div className="dashboardSupportModal__body">
-                    {caseId ? (
+                    {submittedCase ? (
                       <div className="dashboardSupportModal__success">
                         <span
                           className="dashboardSupportModal__successIcon"
@@ -4439,9 +4441,8 @@ function SupportCaseModal({
                           contact you soon.
                         </p>
                         <p className="dashboardSupportModal__successMeta">
-                          {projects.find((project) => project.id === effectiveSelectedProjectId)
-                            ?.name || projectName || "Selected project"}
-                          {" · "}Case #{caseId}
+                          {selectedProject?.name || "Selected project"}
+                          {submittedCase.caseNumber && ` · Case #${submittedCase.caseNumber}`}
                         </p>
                         <button
                           type="button"
@@ -4464,7 +4465,7 @@ function SupportCaseModal({
                             value: project.id,
                           }))}
                           onChange={setSelectedProjectId}
-                          placeholder="Select a project"
+                          placeholder="Select a project or opportunity"
                         />
 
                         <label className="dashboardSupportForm__field">
