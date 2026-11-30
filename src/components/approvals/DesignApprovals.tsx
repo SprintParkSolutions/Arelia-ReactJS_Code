@@ -133,7 +133,7 @@ function DesignCard({ contactId, design, state, highlighted, clientName, onOpenT
   const files = documentView ? documents : videos
   const [openPdfId, setOpenPdfId] = useState<string | null>(null)
 
-  return <article ref={ref} tabIndex={-1} className={'designLayout' + (highlighted ? ' is-highlighted' : '')} aria-label={design.designName}>
+  return <article ref={ref} tabIndex={-1} className={'designLayout designLayout--overviewFirst' + (highlighted ? ' is-highlighted' : '')} aria-label={design.designName}>
     <header className="designLayout__summary designLayout__panel">
       <span className="designLayout__projectIcon"><FiBox aria-hidden="true" /></span>
       <div><p className="designReview__eyebrow">Project</p><p className="designLayout__projectName">{design.opportunityName}</p></div>
@@ -141,34 +141,61 @@ function DesignCard({ contactId, design, state, highlighted, clientName, onOpenT
       <span className={'designReview__status' + (approved ? ' designLayout__approved' : '')}>{approved && <FiCheck aria-hidden="true" />}{status}</span>
     </header>
 
-    <section className="designLayout__approval designLayout__panel">
-      <h4>Approval status</h4>
-      <div className="designLayout__statusMessage">
-        {approved ? <FiCheckCircle aria-hidden="true" /> : <FiClock aria-hidden="true" />}
-        <div>
-          <strong>{approved ? 'Design approved' : status}</strong>
-          <p>{approved ? 'The design has been approved by the client.' : changesRequested ? 'Your requested changes have been submitted.' : 'Review your design and submit your response.'}</p>
+    <div className="designLayout__overviewPanels">
+      <section className="designLayout__approval designLayout__panel">
+        <h4>Approval status</h4>
+        <div className="designLayout__statusMessage">
+          {approved ? <FiCheckCircle aria-hidden="true" /> : <FiClock aria-hidden="true" />}
+          <div>
+            <strong>{approved ? 'Design approved' : status}</strong>
+            <p>{approved ? 'The design has been approved by the client.' : changesRequested ? 'Your requested changes have been submitted.' : 'Review your design and submit your response.'}</p>
+          </div>
         </div>
-      </div>
-      {approved && clientName?.trim() && <dl className="designLayout__details">
-        <div><dt><FiUser aria-hidden="true" /> Approved By</dt><dd>{clientName}</dd></div>
-      </dl>}
-      {!pending && design.comments && !(approved && design.comments === 'Approved By Client') && <p className="designLayout__comments">{design.comments}</p>}
-      {pending && !mode && <div className="designReview__actions">
-        <button type="button" className="designReview__primary" disabled={state.busy || !design.canApprove} onClick={() => setMode('Approved')}>Approve design</button>
-        <button type="button" disabled={state.busy || !design.canRequestChanges} onClick={() => setMode('Changes Requested')}>Request changes</button>
-      </div>}
-      {pending && mode && <form onSubmit={event => { event.preventDefault(); void submit() }}>
-        <fieldset disabled={state.busy}><legend>{mode === 'Approved' ? 'Confirm design approval' : 'Request design changes'}</legend>
-          <p>{mode === 'Approved' ? 'Submit your approval after reviewing the design files and any shared link. Your response cannot be submitted again.' : 'Describe the updates you need before this design can be approved.'}</p>
-          <label htmlFor={'design-comments-' + design.designId}>{mode === 'Approved' ? 'Comments (optional)' : 'Comments (required)'}</label>
-          <textarea id={'design-comments-' + design.designId} required={mode === 'Changes Requested'} value={comments} onChange={event => setComments(event.target.value)} rows={4} />
-          <div className="designReview__actions"><button className="designReview__primary" type="submit">{state.busy ? 'Submitting…' : mode === 'Approved' ? 'Confirm approval' : 'Submit change request'}</button><button type="button" onClick={() => { setMode(null); setError('') }}>Cancel</button></div>
-        </fieldset>
-      </form>}
-      {error && <p role="alert" className="designReview__error">{error}</p>}
-      {message && <p role="status">{message}</p>}
-    </section>
+        {approved && clientName?.trim() && <dl className="designLayout__details">
+          <div><dt><FiUser aria-hidden="true" /> Approved By</dt><dd>{clientName}</dd></div>
+        </dl>}
+        {!pending && design.comments && !(approved && design.comments === 'Approved By Client') && <p className="designLayout__comments">{design.comments}</p>}
+        {pending && !mode && <div className="designReview__actions">
+          <button type="button" className="designReview__primary" disabled={state.busy || !design.canApprove} onClick={() => setMode('Approved')}>Approve design</button>
+          <button type="button" disabled={state.busy || !design.canRequestChanges} onClick={() => setMode('Changes Requested')}>Request changes</button>
+        </div>}
+        {pending && mode && <form onSubmit={event => { event.preventDefault(); void submit() }}>
+          <fieldset disabled={state.busy}><legend>{mode === 'Approved' ? 'Confirm design approval' : 'Request design changes'}</legend>
+            <p>{mode === 'Approved' ? 'Submit your approval after reviewing the design files and any shared link. Your response cannot be submitted again.' : 'Describe the updates you need before this design can be approved.'}</p>
+            <label htmlFor={'design-comments-' + design.designId}>{mode === 'Approved' ? 'Comments (optional)' : 'Comments (required)'}</label>
+            <textarea id={'design-comments-' + design.designId} required={mode === 'Changes Requested'} value={comments} onChange={event => setComments(event.target.value)} rows={4} />
+            <div className="designReview__actions"><button className="designReview__primary" type="submit">{state.busy ? 'Submitting…' : mode === 'Approved' ? 'Confirm approval' : 'Submit change request'}</button><button type="button" onClick={() => { setMode(null); setError('') }}>Cancel</button></div>
+          </fieldset>
+        </form>}
+        {error && <p role="alert" className="designReview__error">{error}</p>}
+        {message && <p role="status">{message}</p>}
+      </section>
+
+      <section className="designLayout__progress designLayout__panel">
+        <h4>Project progress</h4>
+        <ol className="designLayout__steps">
+          <li><span>Previous stage</span><i aria-hidden="true">3</i><span>Site Visit</span></li>
+          <li aria-current={completed ? undefined : 'step'} className={completed ? 'designLayout__completedStep' : undefined}>
+            <span>{completed ? 'Completed' : 'Current stage'}</span>
+            <i aria-hidden="true">{completed ? <FiCheck /> : '4'}</i>
+            <span>3D Design</span>
+          </li>
+          <li><span>Next stage</span><i aria-hidden="true">5</i><span>Proforma Invoice</span></li>
+        </ol>
+      </section>
+
+      <section className="designLayout__external designLayout__panel">
+        <h4>External design files</h4>
+        {externalLink ? <>
+          <p>Access additional design files and materials.</p>
+          <div className="designLayout__externalFile">
+            <FiFolder aria-hidden="true" />
+            <div><strong>Shared design folder</strong><small title={externalLink}>{externalLink}</small></div>
+            <a href={externalLink} target="_blank" rel="noopener noreferrer" aria-label="Open design link (new tab)">Open link <FiExternalLink aria-hidden="true" /></a>
+          </div>
+        </> : <p>No additional design files available.</p>}
+      </section>
+    </div>
 
     <section className="designLayout__media designLayout__panel" aria-label="Design files">
       {files.length ? <>
@@ -191,31 +218,6 @@ function DesignCard({ contactId, design, state, highlighted, clientName, onOpenT
         <h4>No design files available</h4>
         <p>{externalLink ? 'Open the shared design folder to review external files.' : 'There are no videos, images or documents attached to this approval.'}</p>
       </div>}
-    </section>
-
-    <section className="designLayout__progress designLayout__panel">
-      <h4>Project progress</h4>
-      <ol className="designLayout__steps">
-        <li><span>Previous stage</span><i aria-hidden="true">3</i><span>Site Visit</span></li>
-        <li aria-current={completed ? undefined : 'step'} className={completed ? 'designLayout__completedStep' : undefined}>
-          <span>{completed ? 'Completed' : 'Current stage'}</span>
-          <i aria-hidden="true">{completed ? <FiCheck /> : '4'}</i>
-          <span>3D Design</span>
-        </li>
-        <li><span>Next stage</span><i aria-hidden="true">5</i><span>Proforma Invoice</span></li>
-      </ol>
-    </section>
-
-    <section className="designLayout__external designLayout__panel">
-      <h4>External design files</h4>
-      {externalLink ? <>
-        <p>Access additional design files and materials.</p>
-        <div className="designLayout__externalFile">
-          <FiFolder aria-hidden="true" />
-          <div><strong>Shared design folder</strong><small title={externalLink}>{externalLink}</small></div>
-          <a href={externalLink} target="_blank" rel="noopener noreferrer" aria-label="Open design link (new tab)">Open link <FiExternalLink aria-hidden="true" /></a>
-        </div>
-      </> : <p>No additional design files available.</p>}
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">

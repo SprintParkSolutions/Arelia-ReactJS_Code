@@ -238,6 +238,19 @@
   .designLayout__external { grid-column: 2; grid-row: 4; }
   .designLayout__next { grid-column: 1 / -1; }
 }
+.designLayout--overviewFirst {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+}
+.designLayout--overviewFirst .designLayout__panel { grid-area: auto; }
+.designLayout__overviewPanels {
+  display: grid;
+  gap: inherit;
+  min-width: 0;
+}
+@container (min-width: 53rem) {
+  .designLayout__overviewPanels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @container (max-width: 25rem) {
   .designLayout__summary { gap: .65rem; }
   .designLayout .designReview__actions > *, .designLayout__next button { flex: 1 1 100%; }

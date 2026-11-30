@@ -88,7 +88,7 @@ function InvoiceCard({ leadId, invoice, state, highlighted, onOpenTimeline, clie
   const completed = approved && invoice.managerApproval === true
   const status = invoice.status === 'Sent' ? 'Awaiting your review' : invoice.status
 
-  return <article ref={ref} tabIndex={-1} className={'designLayout proformaLayout' + (highlighted ? ' is-highlighted' : '')} aria-label={invoice.name}>
+  return <article ref={ref} tabIndex={-1} className={'designLayout designLayout--overviewFirst proformaLayout' + (highlighted ? ' is-highlighted' : '')} aria-label={invoice.name}>
     <header className="designLayout__summary designLayout__panel">
       <span className="designLayout__projectIcon"><FiFileText aria-hidden="true" /></span>
       <div><p className="designReview__eyebrow">Project</p><p className="designLayout__projectName">{invoice.opportunityName}</p></div>
@@ -96,47 +96,49 @@ function InvoiceCard({ leadId, invoice, state, highlighted, onOpenTimeline, clie
       <span className={'designReview__status' + (approved ? ' designLayout__approved' : '')}>{approved && <FiCheck aria-hidden="true" />}{status}</span>
     </header>
 
-    <section className="designLayout__approval designLayout__panel">
-      <h4>Approval status</h4>
-      <div className="designLayout__statusMessage">
-        {approved ? <FiCheckCircle aria-hidden="true" /> : <FiClock aria-hidden="true" />}
-        <div>
-          <strong>{approved ? 'Invoice approved' : status}</strong>
-          <p>{approved ? 'The proforma invoice has been approved by the client.' : invoice.status === 'Changes Requested' ? 'Your requested changes have been submitted.' : 'Review the invoice and submit your response.'}</p>
+    <div className="designLayout__overviewPanels">
+      <section className="designLayout__approval designLayout__panel">
+        <h4>Approval status</h4>
+        <div className="designLayout__statusMessage">
+          {approved ? <FiCheckCircle aria-hidden="true" /> : <FiClock aria-hidden="true" />}
+          <div>
+            <strong>{approved ? 'Invoice approved' : status}</strong>
+            <p>{approved ? 'The proforma invoice has been approved by the client.' : invoice.status === 'Changes Requested' ? 'Your requested changes have been submitted.' : 'Review the invoice and submit your response.'}</p>
+          </div>
         </div>
-      </div>
-      {approved && clientName?.trim() && <dl className="designLayout__details"><div><dt><FiUser aria-hidden="true" /> Approved by</dt><dd>{clientName}</dd></div></dl>}
-      {invoice.status !== 'Sent' && invoice.comments && invoice.comments !== 'Approved By Client' && <p className="designLayout__comments">{invoice.comments}</p>}
-      {canRespond && !mode && <div className="designReview__actions"><button type="button" className="designReview__primary" disabled={state.busy || !invoice.canApprove} onClick={() => setMode('Approved')}>Approve invoice</button><button type="button" disabled={state.busy || !invoice.canRequestChanges} onClick={() => setMode('Changes Requested')}>Request changes</button></div>}
-      {canRespond && mode && <form onSubmit={event => { event.preventDefault(); void submit() }}>
-        <fieldset disabled={state.busy}><legend>{mode === 'Approved' ? 'Confirm invoice approval' : 'Request invoice changes'}</legend>
-          <p>Your response cannot be submitted again. Please review the invoice before confirming.</p>
-          <label htmlFor={'invoice-comments-' + invoice.invoiceId}>{mode === 'Approved' ? 'Comments (optional)' : 'Client comments (required)'}</label>
-          <textarea id={'invoice-comments-' + invoice.invoiceId} rows={4} value={comments} required={mode === 'Changes Requested'} onChange={event => setComments(event.target.value)} />
-          <div className="designReview__actions"><button type="submit" className="designReview__primary">{state.busy ? 'Submitting…' : mode === 'Approved' ? 'Confirm approval' : 'Submit change request'}</button><button type="button" onClick={() => setMode(null)}>Cancel</button></div>
-        </fieldset>
-      </form>}
-      {error && <p role="alert" className="designReview__error">{error}</p>}
-      {message && <p role="status">{message}</p>}
-    </section>
+        {approved && clientName?.trim() && <dl className="designLayout__details"><div><dt><FiUser aria-hidden="true" /> Approved by</dt><dd>{clientName}</dd></div></dl>}
+        {invoice.status !== 'Sent' && invoice.comments && invoice.comments !== 'Approved By Client' && <p className="designLayout__comments">{invoice.comments}</p>}
+        {canRespond && !mode && <div className="designReview__actions"><button type="button" className="designReview__primary" disabled={state.busy || !invoice.canApprove} onClick={() => setMode('Approved')}>Approve invoice</button><button type="button" disabled={state.busy || !invoice.canRequestChanges} onClick={() => setMode('Changes Requested')}>Request changes</button></div>}
+        {canRespond && mode && <form onSubmit={event => { event.preventDefault(); void submit() }}>
+          <fieldset disabled={state.busy}><legend>{mode === 'Approved' ? 'Confirm invoice approval' : 'Request invoice changes'}</legend>
+            <p>Your response cannot be submitted again. Please review the invoice before confirming.</p>
+            <label htmlFor={'invoice-comments-' + invoice.invoiceId}>{mode === 'Approved' ? 'Comments (optional)' : 'Client comments (required)'}</label>
+            <textarea id={'invoice-comments-' + invoice.invoiceId} rows={4} value={comments} required={mode === 'Changes Requested'} onChange={event => setComments(event.target.value)} />
+            <div className="designReview__actions"><button type="submit" className="designReview__primary">{state.busy ? 'Submitting…' : mode === 'Approved' ? 'Confirm approval' : 'Submit change request'}</button><button type="button" onClick={() => setMode(null)}>Cancel</button></div>
+          </fieldset>
+        </form>}
+        {error && <p role="alert" className="designReview__error">{error}</p>}
+        {message && <p role="status">{message}</p>}
+      </section>
+
+      <section className="designLayout__progress designLayout__panel">
+        <h4>Project progress</h4>
+        <ol className="designLayout__steps">
+          <li><span>Previous stage</span><i aria-hidden="true">4</i><span>3D Design</span></li>
+          <li aria-current={completed ? undefined : 'step'} className={completed ? 'designLayout__completedStep' : undefined}>
+            <span>{completed ? 'Completed' : 'Current stage'}</span>
+            <i aria-hidden="true">{completed ? <FiCheck /> : '5'}</i>
+            <span>Proforma Invoice</span>
+          </li>
+          <li><span>Next stage</span><i aria-hidden="true">6</i><span>Budget Review</span></li>
+        </ol>
+      </section>
+    </div>
 
     <section className="designLayout__panel designLayout__media proformaLayout__media" aria-label="Invoice and supporting files">
       {!invoice.secureToken ? <p role="alert">This invoice is temporarily unavailable. Please contact the Arelia team.</p>
         : loading ? <p role="status">Loading invoice...</p> : fileError ? <p role="alert">{fileError}</p>
         : details && <InvoiceFiles leadId={leadId} invoice={details} />}
-    </section>
-
-    <section className="designLayout__progress designLayout__panel">
-      <h4>Project progress</h4>
-      <ol className="designLayout__steps">
-        <li><span>Previous stage</span><i aria-hidden="true">4</i><span>3D Design</span></li>
-        <li aria-current={completed ? undefined : 'step'} className={completed ? 'designLayout__completedStep' : undefined}>
-          <span>{completed ? 'Completed' : 'Current stage'}</span>
-          <i aria-hidden="true">{completed ? <FiCheck /> : '5'}</i>
-          <span>Proforma Invoice</span>
-        </li>
-        <li><span>Next stage</span><i aria-hidden="true">6</i><span>Budget Review</span></li>
-      </ol>
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">

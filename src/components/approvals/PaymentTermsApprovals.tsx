@@ -29,30 +29,14 @@ function PaymentCard({ payment, state, clientName, onOpenTimeline }: { payment: 
   const changesRequested = payment.status === 'Client Requested Changes'
   const status = completed ? 'Approved' : changesRequested ? 'Changes requested' : 'Awaiting your review'
 
-  return <article className="designLayout paymentLayout" aria-label="Payment Terms">
-    <div className="designLayout__main">
-      <header className="designLayout__summary designLayout__panel">
-        <span className="designLayout__projectIcon"><FiCreditCard aria-hidden="true" /></span>
-        <div><p className="designReview__eyebrow">Project</p><p className="designLayout__projectName">{payment.opportunityName}</p></div>
-        <span className={'designReview__status' + (completed ? ' designLayout__approved' : '')}>{completed && <FiCheck aria-hidden="true" />}{status}</span>
-      </header>
+  return <article className="designLayout designLayout--overviewFirst paymentLayout" aria-label="Payment Terms">
+    <header className="designLayout__summary designLayout__panel">
+      <span className="designLayout__projectIcon"><FiCreditCard aria-hidden="true" /></span>
+      <div><p className="designReview__eyebrow">Project</p><p className="designLayout__projectName">{payment.opportunityName}</p></div>
+      <span className={'designReview__status' + (completed ? ' designLayout__approved' : '')}>{completed && <FiCheck aria-hidden="true" />}{status}</span>
+    </header>
 
-      <section className="designLayout__panel paymentLayout__schedule">
-        <h4 id={scheduleHeadingId}>Payment schedule</h4>
-        {payment.terms.length ? <div className="paymentReview__tableWrap">
-          <table className="paymentReview__table" aria-labelledby={scheduleHeadingId}>
-            <thead><tr><th scope="col">Payment Term</th><th scope="col">Percentage</th><th scope="col">Due Date</th></tr></thead>
-            <tbody>{payment.terms.map(term => <tr key={term.id}>
-              <th scope="row">{term.label}</th>
-              <td>{term.percentage == null ? 'Not available' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(term.percentage) + '%'}</td>
-              <td>{dueDate(term.dueDate)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div> : <p>No payment terms have been added yet.</p>}
-      </section>
-    </div>
-
-    <div className="designLayout__sidebar">
+    <div className="designLayout__overviewPanels">
       <section className="designLayout__approval designLayout__panel">
         <h4>Approval status</h4>
         <div className="designLayout__statusMessage" role="status">
@@ -94,6 +78,20 @@ function PaymentCard({ payment, state, clientName, onOpenTimeline }: { payment: 
         </ol>
       </section>
     </div>
+
+    <section className="designLayout__panel paymentLayout__schedule">
+      <h4 id={scheduleHeadingId}>Payment schedule</h4>
+      {payment.terms.length ? <div className="paymentReview__tableWrap">
+        <table className="paymentReview__table" aria-labelledby={scheduleHeadingId}>
+          <thead><tr><th scope="col">Payment Term</th><th scope="col">Percentage</th><th scope="col">Due Date</th></tr></thead>
+          <tbody>{payment.terms.map(term => <tr key={term.id}>
+            <th scope="row">{term.label}</th>
+            <td>{term.percentage == null ? 'Not available' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(term.percentage) + '%'}</td>
+            <td>{dueDate(term.dueDate)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <p>No payment terms have been added yet.</p>}
+    </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">
       <strong>What's next?</strong>
