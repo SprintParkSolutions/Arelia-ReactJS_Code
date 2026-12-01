@@ -2347,7 +2347,9 @@ function NotificationsTab({
 // Buckets a case's granular Salesforce status (New, In Progress, Escalated, ...)
 // into the simple Open/Closed view customers filter by.
 function isClosedCase({ isClosed, status }: Pick<SupportCaseRecord, "isClosed" | "status">) {
-  return isClosed ?? ["closed", "resolved"].includes(slugifyStatus(status));
+  const statusKey = slugifyStatus(status?.trim());
+  return isClosed === true || statusKey === "closed" ||
+    (isClosed == null && statusKey === "resolved");
 }
 
 function caseRaisedNotification(subject: string, caseId?: string): PortalNotification {
