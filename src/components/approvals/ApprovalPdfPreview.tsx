@@ -1,7 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { FiExternalLink } from 'react-icons/fi'
 
+import { ScrollableApprovalPdf } from './ScrollableApprovalPdf'
+
+const touchPreviewQuery = '(max-width: 767px), (pointer: coarse)'
+
+function subscribeToTouchPreview(callback: () => void) {
+  const media = window.matchMedia?.(touchPreviewQuery)
+  media?.addEventListener('change', callback)
+  return () => media?.removeEventListener('change', callback)
+}
+
+function getTouchPreviewSnapshot() {
+  return window.matchMedia?.(touchPreviewQuery).matches ?? false
+}
+
 export function ApprovalPdfPreview({ url, title }: { url: string; title: string }) {
+  const isTouchPreview = useSyncExternalStore(subscribeToTouchPreview, getTouchPreviewSnapshot, () => false)
   const [source, setSource] = useState('')
   const [error, setError] = useState(false)
 
@@ -37,7 +52,9 @@ export function ApprovalPdfPreview({ url, title }: { url: string; title: string 
     {error ? <p role="alert" className="designReview__error">Unable to preview this PDF. You can still download it.</p>
       : !source ? <p role="status">Loading PDF preview...</p>
       : <>
-        {navigator.pdfViewerEnabled !== false && <iframe src={source} title={title + ' PDF preview'} />}
+        {isTouchPreview || navigator.pdfViewerEnabled === false
+          ? <ScrollableApprovalPdf key={source} source={source} title={title} />
+          : <iframe src={source} title={title + ' PDF preview'} />}
         <a href={source} target="_blank" rel="noopener noreferrer">Open PDF in a new tab <FiExternalLink aria-hidden="true" /></a>
       </>}
   </div>
