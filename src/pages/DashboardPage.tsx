@@ -1662,15 +1662,19 @@ function PaymentTermsTab({
 // Documents & Reports tab: project photo gallery and document list, with
 // support for scrolling to and highlighting a specific file (from a
 // "new document" notification click).
+type ProjectArchiveTab = "photos" | "videos" | "documents" | "externalLinks";
+
 function DocumentsTab({
   projectId,
   projectName,
+  weeklyUpdateExternalLink,
   onNavigate,
   highlightDocumentUrl,
   onHighlightHandled,
 }: {
   projectId?: string;
   projectName?: string;
+  weeklyUpdateExternalLink?: string;
   onNavigate: (tab: QuickLinkTarget) => void;
   highlightDocumentUrl?: string | null;
   onHighlightHandled?: () => void;
@@ -1679,11 +1683,7 @@ function DocumentsTab({
   const [images, setImages] = useState<ProjectImage[]>([]);
   const [videos, setVideos] = useState<ProjectFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeMediaTab, setActiveMediaTab] = useState<
-    "photos" | "videos" | "documents"
-  >(
-    "photos",
-  );
+  const [activeMediaTab, setActiveMediaTab] = useState<ProjectArchiveTab>("photos");
   const [selectedPreview, setSelectedPreview] = useState<{
     title: string;
     subtitle?: string;
@@ -1793,7 +1793,17 @@ function DocumentsTab({
 
   if (isLoading)
     return <p className="dashboard-loading">Loading project media...</p>;
-  if (files.length === 0 && images.length === 0 && videos.length === 0) {
+  let externalLink: URL | undefined;
+  if (weeklyUpdateExternalLink) {
+    try {
+      const url = new URL(weeklyUpdateExternalLink.trim());
+      if (url.protocol === "https:" || url.protocol === "http:") externalLink = url;
+    } catch {
+      // Ignore values that are not URLs.
+    }
+  }
+
+  if (!externalLink && files.length === 0 && images.length === 0 && videos.length === 0) {
     return (
       <GlassEmptyState message="No files, images, or videos have been uploaded to this project yet." />
     );
@@ -1806,9 +1816,11 @@ function DocumentsTab({
     hasPhotos ? "photos" : null,
     hasVideos ? "videos" : null,
     hasDocuments ? "documents" : null,
-  ].filter(Boolean) as Array<"photos" | "videos" | "documents">;
-  const effectiveTab: "photos" | "videos" | "documents" =
-    mediaTabs.includes(activeMediaTab) ? activeMediaTab : mediaTabs[0];
+    externalLink ? "externalLinks" : null,
+  ].filter(Boolean) as ProjectArchiveTab[];
+  const effectiveTab = highlightedDocKey
+    ? "documents"
+    : mediaTabs.includes(activeMediaTab) ? activeMediaTab : mediaTabs[0];
 
   return (
     <>
@@ -1834,7 +1846,7 @@ function DocumentsTab({
           ) : null}
         </div>
 
-        {mediaTabs.length > 1 ? (
+        {mediaTabs.length > 1 || externalLink ? (
           <div className="dashboardMediaToggle" role="tablist">
             {hasPhotos ? (
               <button
@@ -1876,6 +1888,18 @@ function DocumentsTab({
                 <span className="dashboardMediaToggle__count">
                   {files.length}
                 </span>
+              </button>
+            ) : null}
+            {externalLink ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "externalLinks"}
+                className={`dashboardMediaToggle__btn${effectiveTab === "externalLinks" ? " is-active" : ""}`}
+                onClick={() => setActiveMediaTab("externalLinks")}
+              >
+                <span>Project External Links</span>
+                <span className="dashboardMediaToggle__count">1</span>
               </button>
             ) : null}
           </div>
@@ -1958,6 +1982,23 @@ function DocumentsTab({
                 </div>
               </motion.article>
             ))}
+          </div>
+        ) : effectiveTab === "externalLinks" && externalLink ? (
+          <div className="dashboardDocumentGrid">
+            <article className="dashboardDocumentCard">
+              <div className="dashboardDocumentCard__body">
+                <strong>Weekly Project Update</strong>
+                <p>{externalLink.hostname}</p>
+              </div>
+              <a
+                href={externalLink.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dashboardDocumentCard__download"
+              >
+                Open link
+              </a>
+            </article>
           </div>
         ) : (
           <div className="dashboardDocumentGrid">
@@ -2879,6 +2920,9 @@ export function DashboardPage() {
     projects.find((project) => project.id === selectedProjectId) || projects[0];
   const activeProjectId = activeProject?.id || resolvedProject?.id;
   const activeProjectName = activeProject?.name || resolvedProject?.name;
+  const activeProjectExternalLink = latestContactProjects.find(
+    (project) => (project.id || project.projectName) === activeProjectId,
+  )?.weeklyUpdateExternalLink;
   const supportOptions = buildSupportCaseOptions(
     [
       ...projects,
@@ -4186,8 +4230,10 @@ export function DashboardPage() {
                 ) : null}
                 {deferredDashboardTab === "documents" ? (
                   <DocumentsTab
+                    key={activeProjectId}
                     projectId={activeProjectId}
                     projectName={activeProjectName}
+                    weeklyUpdateExternalLink={activeProjectExternalLink}
                     onNavigate={handleTabChange}
                     highlightDocumentUrl={highlightDocumentUrl}
                     onHighlightHandled={() => setHighlightDocumentUrl(null)}

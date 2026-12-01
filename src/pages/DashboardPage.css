@@ -2623,6 +2623,7 @@
 
 .dashboardMediaToggle {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   margin-bottom: 1.6rem;
   padding: 0.3rem;
