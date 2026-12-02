@@ -6,6 +6,7 @@ import './App.css'
 import { PageMetadata } from './seo/PageMetadata'
 
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
+import { ResumePortal } from './components/auth/ResumePortal'
 import { InactivityMonitor } from './components/auth/InactivityMonitor'
 import { Loader } from './components/loader/Loader'
 import NavigationMenu from './components/navigationMenu/navigationMenu'
@@ -62,7 +63,8 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
   const { isAuthenticated } = useAuth()
   const location = useLocation()
 
-  const isHomeLoading = isLoading && location.pathname === '/'
+  const showsPortalEntry = isAuthenticated && location.pathname === '/'
+  const isHomeLoading = isLoading && location.pathname === '/' && !showsPortalEntry
   const isLoginPage = Boolean(
     matchPath({ path: '/login', end: true }, location.pathname),
   )
@@ -70,7 +72,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
     matchPath({ path: '/dashboard', end: true }, location.pathname) ||
     matchPath('/payment/*', location.pathname),
   )
-  const usesStandaloneLayout = isLoginPage || isPortalPage
+  const usesStandaloneLayout = showsPortalEntry || isLoginPage || isPortalPage
 
   useEffect(() => {
     trackPageView(location.pathname)
@@ -138,11 +140,11 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 <Route path="*" element={<main className="legal-page"><div className="legal-page__hero-inner"><h1>Page not found</h1><p>This page is unavailable. <a href="/">Return to Arelia Space</a>.</p></div></main>} />
                 <Route
                   path="/"
-                  element={
+                  element={showsPortalEntry ? <ResumePortal /> : (
                     <HomePage
                       onOpenConsultation={openConsultation}
                     />
-                  }
+                  )}
                 />
 
                 <Route

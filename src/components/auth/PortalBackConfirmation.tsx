@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { FiLogOut } from 'react-icons/fi'
-import { matchPath, useBlocker, useNavigate } from 'react-router-dom'
+import { matchPath, useBlocker, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import './PortalBackConfirmation.css'
 
@@ -11,13 +11,22 @@ function isPortalPath(pathname: string) {
 export function PortalBackConfirmation() {
   const { isAuthenticated, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const dialog = useRef<HTMLDialogElement>(null)
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
     isAuthenticated &&
     historyAction === 'POP' &&
     isPortalPath(currentLocation.pathname) &&
-    !isPortalPath(nextLocation.pathname),
+    (currentLocation.state?.portalEntryKey === nextLocation.key || !isPortalPath(nextLocation.pathname)),
   )
+  useEffect(() => {
+    // The browser cannot send an in-app Back event from the first router entry.
+    if (!isAuthenticated || !isPortalPath(location.pathname) || window.history.state?.idx !== 0) return
+
+    const { pathname, search, hash, state, key } = location
+    void navigate({ pathname, search, hash }, { state: { ...state, portalEntryKey: key } })
+  }, [isAuthenticated, location, navigate])
+
   const isOpen = isAuthenticated && blocker.state === 'blocked'
 
   useEffect(() => {

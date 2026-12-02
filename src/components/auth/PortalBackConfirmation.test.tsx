@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
+import { createBrowserRouter, createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { useAuth } from '../../context/AuthContext'
 import { dashboardTabs } from '../../constants/dashboardTabs'
 import { dashboardSectionPath, readDashboardSection } from '../../utils/dashboardSection'
 import { PortalBackConfirmation } from './PortalBackConfirmation'
+import { ResumePortal } from './ResumePortal'
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 
@@ -75,4 +76,52 @@ it('confirms leaving the portal while allowing Back between portal pages', async
   await user.click(await screen.findByRole('button', { name: 'Yes' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   expect(logout).toHaveBeenCalledTimes(1)
+})
+
+it.each(['/', '/dashboard'])('prompts on Back after entering the portal from %s', async (entryPath) => {
+  window.history.replaceState(null, '', entryPath)
+  const router = createBrowserRouter([
+    { path: '/', element: <ResumePortal /> },
+    { path: '*', element: <TestPage /> },
+  ])
+  const logout = vi.fn()
+  vi.mocked(useAuth).mockReturnValue({
+    isAuthenticated: true,
+    client: null,
+    activeDashboardTab: 'profile',
+    login: vi.fn(),
+    logout,
+    setActiveDashboardTab: vi.fn(),
+  })
+  const user = userEvent.setup()
+  const view = render(<RouterProvider router={router} />)
+
+  try {
+    if (entryPath === '/') {
+      await user.click(screen.getByRole('link', { name: 'Continue to Client Portal' }))
+    }
+    await waitFor(() => expect(window.history.state.idx).toBe(1))
+    expect(screen.getByRole('heading', { name: 'Profile & Overview' })).toBeVisible()
+
+    await act(() => router.navigate(dashboardSectionPath('supervisor')))
+    act(() => window.history.back())
+    expect(await screen.findByRole('heading', { name: 'Profile & Overview' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    act(() => window.history.back())
+    expect(await screen.findByRole('dialog', { name: 'Do you want to log out?' })).toBeVisible()
+    await waitFor(() => expect(window.history.state.idx).toBe(1))
+    await user.click(screen.getByRole('button', { name: 'No' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(logout).not.toHaveBeenCalled()
+
+    act(() => window.history.back())
+    await waitFor(() => expect(window.history.state.idx).toBe(1))
+    await user.click(await screen.findByRole('button', { name: 'Yes' }))
+    expect(await screen.findByRole('heading', { name: '/login' })).toBeVisible()
+    expect(logout).toHaveBeenCalledOnce()
+  } finally {
+    view.unmount()
+    router.dispose()
+  }
 })
