@@ -98,6 +98,11 @@ it.each(['/', '/dashboard'])('prompts on Back after entering the portal from %s'
 
   try {
     if (entryPath === '/') {
+      await user.click(screen.getByRole('button', { name: 'Log Out' }))
+      expect(await screen.findByRole('dialog', { name: 'Do you want to log out?' })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'No' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(logout).not.toHaveBeenCalled()
       await user.click(screen.getByRole('link', { name: 'Continue to Client Portal' }))
     }
     await waitFor(() => expect(window.history.state.idx).toBe(1))
