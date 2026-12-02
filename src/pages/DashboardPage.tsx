@@ -211,6 +211,15 @@ function GlassEmptyState({ message }: { message: string }) {
   return <div className="dashboardEmptyState">{message}</div>;
 }
 
+function ProjectTrackingEmptyState({ message }: { message: string }) {
+  return (
+    <div className="dashboardProjectTrackingEmpty" role="status">
+      <FiClock aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  );
+}
+
 // Derives up to two uppercase initials from a client's full name for avatar badges.
 function getInitials(fullName?: string | null) {
   const parts = fullName?.trim().split(/\s+/).filter(Boolean) || [];
@@ -1109,7 +1118,7 @@ function ProjectStatusTab({
   if (isLoading)
     return <p className="dashboard-loading">Loading project status...</p>;
   if (!statusData)
-    return <GlassEmptyState message="No active project status found." />;
+    return <ProjectTrackingEmptyState message="Once your project is set up, you’ll be able to follow its progress here." />;
 
   const completion = Math.round(statusData.completionPercentage || 0);
   const totalProjectDays = getTotalProjectDays(
@@ -1474,7 +1483,7 @@ function VendorTasksTab({
     return <p className="dashboard-loading">Loading vendor tracking...</p>;
   if (vendors.length === 0) {
     return (
-      <GlassEmptyState message="No vendors are currently assigned to this project." />
+      <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />
     );
   }
 
@@ -1634,16 +1643,9 @@ function PaymentTermsTab({
 
   if (isLoading)
     return <p className="dashboard-loading">Loading payment terms...</p>;
-  if (!projectName) {
+  if (!projectName || terms.length === 0) {
     return (
-      <GlassEmptyState message="Select a project to view its payment terms." />
-    );
-  }
-  if (terms.length === 0) {
-    return (
-      <GlassEmptyState
-        message={`No payment terms have been added for "${projectName}" yet. Check back once your milestone schedule is set up.`}
-      />
+      <ProjectTrackingEmptyState message="Once your project’s payment terms are available, you’ll be able to review them here." />
     );
   }
 
@@ -1805,7 +1807,7 @@ function DocumentsTab({
 
   if (!externalLink && files.length === 0 && images.length === 0 && videos.length === 0) {
     return (
-      <GlassEmptyState message="No files, images, or videos have been uploaded to this project yet." />
+      <ProjectTrackingEmptyState message="Once your project is set up, you’ll find its documents and reports here as they become available." />
     );
   }
 
@@ -4202,7 +4204,7 @@ export function DashboardPage() {
                   ) : null}
                   {deferredDashboardTab === "status" ? (
                   selectedLeadJourney && !projects.some(project => project.id === selectedLeadJourney.id)
-                    ? <GlassEmptyState message="Project status will appear here when tracking is available." />
+                    ? <ProjectTrackingEmptyState message="Project status will appear here when tracking is available." />
                     : <ProjectStatusTab
                     contactId={contactId}
                     projectId={selectedLeadJourney?.id || activeProjectId}
