@@ -41,6 +41,19 @@ const ConsultationModal = lazy(() =>
   })),
 )
 
+const portalEntryPaths = [
+  '/',
+  '/contact-us',
+  '/services',
+  '/about-us',
+  '/interior-designers-hyderabad',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/disclaimer',
+  '/cookie-policy',
+  ...Object.keys(serviceCategories).map((category) => `/services/${category}`),
+]
+
 function ScrollToTop() {
   const location = useLocation()
 
@@ -63,7 +76,9 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
   const { isAuthenticated } = useAuth()
   const location = useLocation()
 
-  const showsPortalEntry = isAuthenticated && location.pathname === '/'
+  const showsPortalEntry = isAuthenticated && portalEntryPaths.some(
+    (path) => matchPath(path, location.pathname),
+  )
   const isHomeLoading = isLoading && location.pathname === '/' && !showsPortalEntry
   const isLoginPage = Boolean(
     matchPath({ path: '/login', end: true }, location.pathname),
@@ -136,15 +151,15 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 ease: [0.22, 1, 0.36, 1],
               }}
             >
-              <Routes location={location}>
+              {showsPortalEntry ? <ResumePortal /> : <Routes location={location}>
                 <Route path="*" element={<main className="legal-page"><div className="legal-page__hero-inner"><h1>Page not found</h1><p>This page is unavailable. <a href="/">Return to Arelia Space</a>.</p></div></main>} />
                 <Route
                   path="/"
-                  element={showsPortalEntry ? <ResumePortal /> : (
+                  element={
                     <HomePage
                       onOpenConsultation={openConsultation}
                     />
-                  )}
+                  }
                 />
 
                 <Route
@@ -248,7 +263,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                     </ProtectedRoute>
                   }
                 />
-              </Routes>
+              </Routes>}
             </motion.div>
           </AnimatePresence>
 
