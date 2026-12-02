@@ -211,6 +211,15 @@ function GlassEmptyState({ message }: { message: string }) {
   return <div className="dashboardEmptyState">{message}</div>;
 }
 
+function ProjectTrackingEmptyState({ message }: { message: string }) {
+  return (
+    <div className="dashboardProjectTrackingEmpty" role="status">
+      <FiClock aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  );
+}
+
 // Derives up to two uppercase initials from a client's full name for avatar badges.
 function getInitials(fullName?: string | null) {
   const parts = fullName?.trim().split(/\s+/).filter(Boolean) || [];
@@ -1109,7 +1118,7 @@ function ProjectStatusTab({
   if (isLoading)
     return <p className="dashboard-loading">Loading project status...</p>;
   if (!statusData)
-    return <GlassEmptyState message="No active project status found." />;
+    return <ProjectTrackingEmptyState message="Once your project is set up, you’ll be able to follow its progress here." />;
 
   const completion = Math.round(statusData.completionPercentage || 0);
   const totalProjectDays = getTotalProjectDays(
@@ -1474,7 +1483,7 @@ function VendorTasksTab({
     return <p className="dashboard-loading">Loading vendor tracking...</p>;
   if (vendors.length === 0) {
     return (
-      <GlassEmptyState message="No vendors are currently assigned to this project." />
+      <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />
     );
   }
 
@@ -1634,16 +1643,9 @@ function PaymentTermsTab({
 
   if (isLoading)
     return <p className="dashboard-loading">Loading payment terms...</p>;
-  if (!projectName) {
+  if (!projectName || terms.length === 0) {
     return (
-      <GlassEmptyState message="Select a project to view its payment terms." />
-    );
-  }
-  if (terms.length === 0) {
-    return (
-      <GlassEmptyState
-        message={`No payment terms have been added for "${projectName}" yet. Check back once your milestone schedule is set up.`}
-      />
+      <ProjectTrackingEmptyState message="Once your project’s payment terms are available, you’ll be able to review them here." />
     );
   }
 
@@ -1662,15 +1664,19 @@ function PaymentTermsTab({
 // Documents & Reports tab: project photo gallery and document list, with
 // support for scrolling to and highlighting a specific file (from a
 // "new document" notification click).
+type ProjectArchiveTab = "photos" | "videos" | "documents" | "externalLinks";
+
 function DocumentsTab({
   projectId,
   projectName,
+  weeklyUpdateExternalLink,
   onNavigate,
   highlightDocumentUrl,
   onHighlightHandled,
 }: {
   projectId?: string;
   projectName?: string;
+  weeklyUpdateExternalLink?: string;
   onNavigate: (tab: QuickLinkTarget) => void;
   highlightDocumentUrl?: string | null;
   onHighlightHandled?: () => void;
@@ -1679,11 +1685,7 @@ function DocumentsTab({
   const [images, setImages] = useState<ProjectImage[]>([]);
   const [videos, setVideos] = useState<ProjectFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeMediaTab, setActiveMediaTab] = useState<
-    "photos" | "videos" | "documents"
-  >(
-    "photos",
-  );
+  const [activeMediaTab, setActiveMediaTab] = useState<ProjectArchiveTab>("photos");
   const [selectedPreview, setSelectedPreview] = useState<{
     title: string;
     subtitle?: string;
@@ -1793,9 +1795,19 @@ function DocumentsTab({
 
   if (isLoading)
     return <p className="dashboard-loading">Loading project media...</p>;
-  if (files.length === 0 && images.length === 0 && videos.length === 0) {
+  let externalLink: URL | undefined;
+  if (weeklyUpdateExternalLink) {
+    try {
+      const url = new URL(weeklyUpdateExternalLink.trim());
+      if (url.protocol === "https:" || url.protocol === "http:") externalLink = url;
+    } catch {
+      // Ignore values that are not URLs.
+    }
+  }
+
+  if (!externalLink && files.length === 0 && images.length === 0 && videos.length === 0) {
     return (
-      <GlassEmptyState message="No files, images, or videos have been uploaded to this project yet." />
+      <ProjectTrackingEmptyState message="Once your project is set up, you’ll find its documents and reports here as they become available." />
     );
   }
 
@@ -1806,9 +1818,11 @@ function DocumentsTab({
     hasPhotos ? "photos" : null,
     hasVideos ? "videos" : null,
     hasDocuments ? "documents" : null,
-  ].filter(Boolean) as Array<"photos" | "videos" | "documents">;
-  const effectiveTab: "photos" | "videos" | "documents" =
-    mediaTabs.includes(activeMediaTab) ? activeMediaTab : mediaTabs[0];
+    externalLink ? "externalLinks" : null,
+  ].filter(Boolean) as ProjectArchiveTab[];
+  const effectiveTab = highlightedDocKey
+    ? "documents"
+    : mediaTabs.includes(activeMediaTab) ? activeMediaTab : mediaTabs[0];
 
   return (
     <>
@@ -1834,7 +1848,7 @@ function DocumentsTab({
           ) : null}
         </div>
 
-        {mediaTabs.length > 1 ? (
+        {mediaTabs.length > 1 || externalLink ? (
           <div className="dashboardMediaToggle" role="tablist">
             {hasPhotos ? (
               <button
@@ -1876,6 +1890,18 @@ function DocumentsTab({
                 <span className="dashboardMediaToggle__count">
                   {files.length}
                 </span>
+              </button>
+            ) : null}
+            {externalLink ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "externalLinks"}
+                className={`dashboardMediaToggle__btn${effectiveTab === "externalLinks" ? " is-active" : ""}`}
+                onClick={() => setActiveMediaTab("externalLinks")}
+              >
+                <span>Project External Links</span>
+                <span className="dashboardMediaToggle__count">1</span>
               </button>
             ) : null}
           </div>
@@ -1958,6 +1984,23 @@ function DocumentsTab({
                 </div>
               </motion.article>
             ))}
+          </div>
+        ) : effectiveTab === "externalLinks" && externalLink ? (
+          <div className="dashboardDocumentGrid">
+            <article className="dashboardDocumentCard">
+              <div className="dashboardDocumentCard__body">
+                <strong>Weekly Project Update</strong>
+                <p>{externalLink.hostname}</p>
+              </div>
+              <a
+                href={externalLink.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dashboardDocumentCard__download"
+              >
+                Open link
+              </a>
+            </article>
           </div>
         ) : (
           <div className="dashboardDocumentGrid">
@@ -2347,7 +2390,9 @@ function NotificationsTab({
 // Buckets a case's granular Salesforce status (New, In Progress, Escalated, ...)
 // into the simple Open/Closed view customers filter by.
 function isClosedCase({ isClosed, status }: Pick<SupportCaseRecord, "isClosed" | "status">) {
-  return isClosed ?? ["closed", "resolved"].includes(slugifyStatus(status));
+  const statusKey = slugifyStatus(status?.trim());
+  return isClosed === true || statusKey === "closed" ||
+    (isClosed == null && statusKey === "resolved");
 }
 
 function caseRaisedNotification(subject: string, caseId?: string): PortalNotification {
@@ -2877,6 +2922,9 @@ export function DashboardPage() {
     projects.find((project) => project.id === selectedProjectId) || projects[0];
   const activeProjectId = activeProject?.id || resolvedProject?.id;
   const activeProjectName = activeProject?.name || resolvedProject?.name;
+  const activeProjectExternalLink = latestContactProjects.find(
+    (project) => (project.id || project.projectName) === activeProjectId,
+  )?.weeklyUpdateExternalLink;
   const supportOptions = buildSupportCaseOptions(
     [
       ...projects,
@@ -4156,7 +4204,7 @@ export function DashboardPage() {
                   ) : null}
                   {deferredDashboardTab === "status" ? (
                   selectedLeadJourney && !projects.some(project => project.id === selectedLeadJourney.id)
-                    ? <GlassEmptyState message="Project status will appear here when tracking is available." />
+                    ? <ProjectTrackingEmptyState message="Project status will appear here when tracking is available." />
                     : <ProjectStatusTab
                     contactId={contactId}
                     projectId={selectedLeadJourney?.id || activeProjectId}
@@ -4184,8 +4232,10 @@ export function DashboardPage() {
                 ) : null}
                 {deferredDashboardTab === "documents" ? (
                   <DocumentsTab
+                    key={activeProjectId}
                     projectId={activeProjectId}
                     projectName={activeProjectName}
+                    weeklyUpdateExternalLink={activeProjectExternalLink}
                     onNavigate={handleTabChange}
                     highlightDocumentUrl={highlightDocumentUrl}
                     onHighlightHandled={() => setHighlightDocumentUrl(null)}

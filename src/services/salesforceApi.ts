@@ -119,6 +119,7 @@ export type ProjectStatusRecord = {
   projectName: string
   projectStatus?: string
   projectType?: string
+  weeklyUpdateExternalLink?: string
   budget?: number
   startDate?: string
   endDate?: string
@@ -370,6 +371,7 @@ function normalizeProjectStatusRecord(rawProject: unknown): ProjectStatusRecord 
       project.interiorProjectType ||
       project.Interior_Project_Type__c,
     ),
+    weeklyUpdateExternalLink: asString(project.weeklyUpdateExternalLink ?? project.Weekly_Update_External_Link__c),
     budget: asNumber(project.budget || project.Budget),
     startDate: asString(project.startDate || project.StartDate),
     endDate: asString(project.endDate || project.EndDate),

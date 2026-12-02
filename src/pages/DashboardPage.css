@@ -565,6 +565,66 @@
   color: rgba(248, 246, 242, 0.72);
 }
 
+.dashboardWorkspace:has(> .dashboardContent > .dashboardProjectTrackingEmpty) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2rem;
+}
+
+.dashboardWorkspace > .dashboardContent:has(> .dashboardProjectTrackingEmpty) {
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  max-width: none;
+  min-height: 0;
+  padding-block: 2rem;
+}
+
+.dashboardProjectTrackingEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: min(100%, 34rem);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid rgba(233, 193, 118, 0.48);
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, #242019, #141416);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35);
+  color: #f8f6f2;
+  text-align: center;
+}
+
+.dashboardProjectTrackingEmpty > svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.65rem;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: rgba(233, 193, 118, 0.14);
+  color: #e9c176;
+}
+
+.dashboardProjectTrackingEmpty > p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+@media (min-width: 769px) {
+  .dashboardWorkspace:has(> .dashboardContent > .dashboardProjectTrackingEmpty) {
+    scrollbar-gutter: stable both-edges;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboardWorkspace:has(> .dashboardContent > .dashboardProjectTrackingEmpty) {
+    min-height: calc(100svh - 4.5rem);
+  }
+}
+
 .dashboard-loading {
   margin: 0;
   display: inline-flex;
@@ -2623,6 +2683,7 @@
 
 .dashboardMediaToggle {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 0.3rem;
   margin-bottom: 1.6rem;
   padding: 0.3rem;
