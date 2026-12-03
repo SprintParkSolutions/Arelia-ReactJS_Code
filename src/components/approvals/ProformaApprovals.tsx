@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FiDownload, FiFileText, FiEye, FiCheck, FiCheckCircle, FiClock, FiUser, FiCalendar } from 'react-icons/fi'
+import { FiDownload, FiFileText, FiEye, FiCheck, FiCheckCircle, FiClock, FiUser, FiCalendar, FiZap } from 'react-icons/fi'
 import { getProformaInvoice, proformaFileUrl, invoiceFileFormat, canPreviewInvoiceFile, type Invoice, type InvoiceFile } from '../../services/proformaApi'
 import type { useProformaApprovals } from './useProformaApprovals'
 import { InvoiceFilePreview } from './InvoiceFilePreview'
@@ -142,7 +142,10 @@ function InvoiceCard({ leadId, invoice, state, highlighted, onOpenTimeline, clie
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">
-      <strong>What's next?</strong>
+      <div className="designLayout__nextHeading">
+        <span className="designLayout__projectIcon"><FiZap aria-hidden="true" /></span>
+        <strong>What's next?</strong>
+      </div>
       <p>The next stage is Budget Review Approval.</p>
       {onOpenTimeline && <button type="button" onClick={onOpenTimeline}><FiCalendar aria-hidden="true" /> View project timeline</button>}
     </footer>}

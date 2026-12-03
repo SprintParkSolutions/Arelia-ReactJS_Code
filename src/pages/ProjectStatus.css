@@ -14,7 +14,8 @@
 
 .projectStatus p,
 .projectStatus h2,
-.projectStatus h3 {
+.projectStatus__progress h3,
+.projectStatus__next h3 {
   margin: 0;
 }
 
@@ -52,8 +53,7 @@
 .projectStatus .projectStagePath,
 .projectStatus__progress,
 .projectStatus .dashboardInfoCard,
-.projectStatus__next,
-.projectStatus .dashboardQuickLinks__item {
+.projectStatus__next {
   min-width: 0;
   border: 1px solid var(--design-border);
   border-radius: .95rem;
@@ -105,8 +105,7 @@
 }
 
 .projectStatus__icon,
-.projectStatus .dashboardInfoCard__icon,
-.projectStatus .dashboardQuickLinks__icon {
+.projectStatus .dashboardInfoCard__icon {
   display: grid;
   flex: none;
   place-items: center;
@@ -211,7 +210,8 @@
   gap: .65rem;
 }
 
-.projectStatus h3 {
+.projectStatus__progress h3,
+.projectStatus__next h3 {
   font-size: clamp(1rem, 1.6vw, 1.3rem);
   font-weight: 750;
 }
@@ -292,59 +292,9 @@
   line-height: 1.5;
 }
 
-.projectStatus .dashboardQuickLinksWrap {
-  margin: .4rem 0 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.projectStatus .dashboardQuickLinks {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .8rem;
-}
-
-.projectStatus .dashboardQuickLinks__item {
-  padding: .85rem;
-  gap: .6rem;
-  color: inherit;
-}
-
-.projectStatus .dashboardQuickLinks__item:hover {
-  border-color: #b7985a66;
-}
-
-.projectStatus .dashboardQuickLinks__item > svg {
-  flex: none;
-}
-
-.projectStatus .dashboardQuickLinks__copy {
-  min-width: 0;
-}
-
-.projectStatus .dashboardQuickLinks__copy p {
-  margin-top: .2rem;
-  color: var(--design-muted);
-}
-
-.projectStatus .dashboardQuickLinks__profileCta {
-  justify-content: center;
-  width: fit-content;
-  white-space: normal;
-  max-width: 100%;
-  border-radius: .65rem;
-  color: #19140d;
-  background: var(--design-gold);
-}
-
 .projectStatus button:focus-visible {
   outline: 2px solid var(--design-gold);
   outline-offset: 3px;
-}
-
-@container project-status (max-width: 980px) {
-  .projectStatus .dashboardQuickLinks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @container project-status (max-width: 760px) {
@@ -375,10 +325,6 @@
     border-inline-start: 0;
   }
 
-  .projectStatus .dashboardQuickLinks {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .projectStatus .dashboardInfoCard {
     flex-wrap: wrap;
   }
@@ -390,8 +336,6 @@
   }
 }
 
-.projectStatus .dashboardInfoCard__icon,
-.projectStatus .dashboardQuickLinks__profileCta,
-.projectStatus .dashboardQuickLinks__profileCta:hover {
+.projectStatus .dashboardInfoCard__icon {
   box-shadow: none;
 }

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { FiCalendar, FiCheck, FiCheckCircle, FiClock, FiCreditCard, FiUser } from 'react-icons/fi'
+import { FiCalendar, FiCheck, FiCheckCircle, FiClock, FiCreditCard, FiUser, FiZap } from 'react-icons/fi'
 import { PAYMENT_SENT, type PaymentDecision, type PaymentReview } from '../../services/paymentTermsApi'
 import type { usePaymentReview } from './usePaymentReview'
 import './DesignApprovals.css'
@@ -94,7 +94,10 @@ function PaymentCard({ payment, state, clientName, onOpenTimeline }: { payment: 
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">
-      <strong>What's next?</strong>
+      <div className="designLayout__nextHeading">
+        <span className="designLayout__projectIcon"><FiZap aria-hidden="true" /></span>
+        <strong>What's next?</strong>
+      </div>
       <p>Your payment terms are finalized. Review and sign the Client Agreement to proceed.</p>
       {onOpenTimeline && <button type="button" onClick={onOpenTimeline}><FiCalendar aria-hidden="true" /> View project timeline</button>}
     </footer>}
