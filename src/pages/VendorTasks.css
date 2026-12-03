@@ -97,7 +97,7 @@
   cursor: pointer;
 }
 .vendorTasks__textButton { padding-inline: .35rem; border-color: transparent; background: transparent; }
-.vendorTasks__button:hover, .vendorTasks__textButton:hover { border-color: var(--design-gold); }
+.vendorTasks__button:not(:disabled):hover, .vendorTasks__textButton:hover { border-color: var(--design-gold); }
 .vendorTasks__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -125,6 +125,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 1rem;
+}
+.vendorTasks__side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
 }
 .vendorTasks__content { padding: .9rem 1rem; }
 .vendorTasks__content .vendorTasks__sectionHeading { padding-bottom: .55rem; border-bottom: 1px solid var(--design-border); }
@@ -166,7 +172,7 @@
 }
 .vendorTasks__breakdown {
   display: grid;
-  grid-template-rows: auto 1fr;
+  align-self: start;
 }
 
 .vendorTasks__breakdown .vendorTasks__progress {
@@ -200,7 +206,7 @@
   font-size: clamp(1.2rem, 3.2vw, 1.85rem);
 }
 .vendorTasks__legend { display: grid; gap: .65rem; margin: 0; font-size: .85rem; }
-.vendorTasks__legend > div { display: flex; align-items: baseline; justify-content: space-between; gap: .45rem; }
+.vendorTasks__legend > div { display: flex; align-items: baseline; gap: .45rem; }
 .vendorTasks__legend dt::before {
   content: "";
   display: inline-block;
@@ -263,7 +269,7 @@
   font-size: .85rem;
 }
 
-.vendorTasks__pagination button:disabled {
+.vendorTasks__button:disabled {
   opacity: .5;
   cursor: default;
   border-color: var(--design-border);
