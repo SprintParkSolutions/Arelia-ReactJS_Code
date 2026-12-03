@@ -114,6 +114,7 @@ import "./ProjectStatus.css";
 import "./DocumentsReports.css";
 import "./SupportCases.css";
 import "./Notifications.css";
+import "./VendorTasks.css";
 
 const staggerTransition = {
   staggerChildren: 0.08,
@@ -1097,6 +1098,10 @@ function QuickLinks({
 }
 
 // Project Status tab: phase timeline, completion percentage, and vendor summary for the active project.
+function getProjectProgress(percentage?: number) {
+  return Math.min(100, Math.max(0, Math.round(percentage || 0)));
+}
+
 function ProjectStatusTab({
   contactId,
   projectId,
@@ -1145,21 +1150,20 @@ function ProjectStatusTab({
   if (!statusData)
     return <ProjectTrackingEmptyState message="Once your project is set up, you’ll be able to follow its progress here." />;
 
-  const completion = Math.round(statusData.completionPercentage || 0);
+  const progress = getProjectProgress(statusData.completionPercentage);
   const totalProjectDays = getTotalProjectDays(
     statusData.startDate,
     statusData.endDate,
   );
   const remainingDaysLabel = getRemainingDaysLabel(
     statusData.endDate,
-    completion >= 100,
+    progress >= 100,
   );
 
   const budget = statusData.budget == null
     ? "Not available"
     : `₹ ${statusData.budget.toLocaleString("en-IN")}`;
   const stage = getProjectStage(statusData.projectStatus).label;
-  const progress = Math.min(100, Math.max(0, completion));
 
   return (
     <motion.section
@@ -1407,7 +1411,6 @@ function VendorTaskModal({
   );
 }
 
-// Vendor Tasks tab: grid of vendor cards, each opening a VendorTaskModal for task detail.
 function VendorTasksTab({
   contactId,
   projectId,
@@ -1421,179 +1424,198 @@ function VendorTasksTab({
   projects: ProjectStatusRecord[];
   onNavigate: (tab: QuickLinkTarget) => void;
 }) {
-  const [vendors, setVendors] = useState<ProjectVendor[]>([]);
+  const [project, setProject] = useState<ProjectStatusRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeVendor, setActiveVendor] = useState<string | null>(null);
-  const [taskState, setTaskState] = useState<
-    Record<
-      string,
-      { loading: boolean; data: ProjectVendorTasksResponse | null }
-    >
-  >({});
+  const [category, setCategory] = useState("");
+  const [taskFilter, setTaskFilter] = useState<"recent" | "all" | "due">("recent");
+  const [taskState, setTaskState] = useState<Record<string, ProjectVendorTasksResponse | null>>({});
 
   useEffect(() => {
-    async function loadVendors() {
-      setIsLoading(true);
-      setActiveVendor(null);
-      setTaskState({});
-
-      const matched = projects.find(
-        (project) => (project.id || project.projectName) === projectId,
-      );
-      if (matched) {
-        setVendors(matched.vendors || []);
-        setIsLoading(false);
-        return;
-      }
-
-      const res = await getProjectStatus(contactId, projectId);
-      if (res?.success && res.projects.length > 0) {
-        setVendors(res.projects[0].vendors || []);
-      }
+    let cancelled = false;
+    async function loadTasks() {
+      const matched = projects.find((item) => (item.id || item.projectName) === projectId);
+      const response = matched ? undefined : await getProjectStatus(contactId, projectId);
+      const record = matched || (response?.success ? response.projects[0] : undefined);
+      const id = record?.id || projectId;
+      const names = [...new Set(record?.vendors.map((vendor) => vendor.vendorName) || [])];
+      if (cancelled) return;
+      const entries = id
+        ? await Promise.all(names.map(async (name) => [name, await getVendorTasks(id, name)] as const))
+        : [];
+      if (cancelled) return;
+      setProject(record || null);
+      setTaskState(Object.fromEntries(entries));
       setIsLoading(false);
     }
-    void loadVendors();
+    void loadTasks();
+    return () => { cancelled = true; };
   }, [contactId, projectId, projects]);
 
-  const openVendorTasks = (vendorName: string) => {
-    setActiveVendor(vendorName);
-
-    if (!taskState[vendorName] && projectId) {
-      setTaskState((prev) => ({
-        ...prev,
-        [vendorName]: { loading: true, data: null },
-      }));
-      void getVendorTasks(projectId, vendorName).then((res) => {
-        setTaskState((prev) => ({
-          ...prev,
-          [vendorName]: { loading: false, data: res },
-        }));
-      });
-    }
-  };
-
-  const closeVendorTasks = () => setActiveVendor(null);
-
-  if (isLoading)
-    return <p className="dashboard-loading">Loading vendor tracking...</p>;
-  if (vendors.length === 0) {
-    return (
-      <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />
-    );
+  if (isLoading) return <p className="dashboard-loading">Loading vendor tracking...</p>;
+  if (!project?.vendors.length) {
+    return <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />;
   }
 
+  const categories = [...new Set(project.vendors.flatMap((vendor) => vendor.vendorCategory ? [vendor.vendorCategory] : []))].sort();
+  const selectedCategory = categories.includes(category) ? category : "";
+  const vendors = project.vendors.filter((vendor) => !selectedCategory || vendor.vendorCategory === selectedCategory);
+  const uniqueVendors = [...new Map(vendors.map((vendor) => [vendor.vendorName, vendor])).values()];
+  const tasks = uniqueVendors.flatMap((vendor) => {
+    const result = taskState[vendor.vendorName];
+    return result?.success ? result.tasks.map((task, index) => ({ task, vendor, index })) : [];
+  }).sort((a, b) => {
+    const timestamp = ({ task }: typeof a) => Date.parse(task.completedDate || task.startDate || task.dueDate || "") || 0;
+    return timestamp(b) - timestamp(a);
+  });
+  const hasUnavailableTasks = uniqueVendors.some((vendor) => !taskState[vendor.vendorName]?.success);
+  const completed = tasks.filter(({ task }) => formatTaskStatusKey(task.status) === "completed").length;
+  const inProgress = tasks.filter(({ task }) => formatTaskStatusKey(task.status) === "in-progress").length;
+  const pending = tasks.length - completed - inProgress;
+  const completedShare = tasks.length ? completed / tasks.length * 100 : 0;
+  const activeShareEnd = tasks.length ? (completed + inProgress) / tasks.length * 100 : 0;
+  const categoryProgressValues = vendors.flatMap(({ completionPercentage }) =>
+    completionPercentage == null ? [] : [completionPercentage],
+  );
+  const categoryProgress = categoryProgressValues.length
+    ? categoryProgressValues.reduce((sum, value) => sum + value, 0) / categoryProgressValues.length
+    : completedShare;
+  const chartProgress = getProjectProgress(
+    selectedCategory ? categoryProgress : project.completionPercentage,
+  );
+  const chartBackground = tasks.length
+    ? `conic-gradient(var(--vendor-completed) 0% ${completedShare}%, var(--design-gold) ${completedShare}% ${activeShareEnd}%, var(--vendor-pending) ${activeShareEnd}% 100%)`
+    : undefined;
+  const today = new Date();
+  const startOfToday = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const dueSoon = tasks.filter(({ task }) => {
+    const due = Date.parse(task.dueDate?.slice(0, 10) || "");
+    return formatTaskStatusKey(task.status) !== "completed" &&
+      due >= startOfToday && due < startOfToday + 7 * 86400000;
+  });
+  const visibleTasks = taskFilter === "due" ? dueSoon : taskFilter === "all" ? tasks : tasks.slice(0, 4);
+  const stats = [
+    { label: "Total Tasks", count: tasks.length, icon: FiBriefcase, tone: "total" },
+    { label: "Completed", count: completed, icon: FiCheckCircle, tone: "completed" },
+    { label: "In Progress", count: inProgress, icon: FiClock, tone: "in-progress" },
+    { label: "Pending", count: pending, icon: FiCalendar, tone: "pending" },
+  ];
+  const modalVendor = project.vendors.find((vendor) => vendor.vendorName === activeVendor);
+
   return (
-    <motion.section
-      className="dashboardSection"
-      initial="hidden"
-      animate="visible"
-      variants={{ visible: staggerTransition }}
-    >
-      <div className="dashboardSection__heading">
-        <div>
-          <p className="dashboardSection__eyebrow">On-Site Progress</p>
-          <h2 className="dashboardSection__title">
-            Vendor tasks and on-site progress
-          </h2>
-          <p className="dashboardSection__lead">
-            Real-time progress tracking for every artisan and contractor working
-            on your project.
-          </p>
+    <section className="vendorTasks" aria-labelledby="vendor-tasks-title">
+      <header className="vendorTasks__header">
+        <p className="vendorTasks__breadcrumb">Project Tracking <FiChevronRight aria-hidden="true" /> Vendor Tasks</p>
+        <h2 id="vendor-tasks-title" className="dashboardSection__title">Vendor Tasks</h2>
+        <p className="dashboardSection__lead">Track artisan and contractor progress for your project.</p>
+      </header>
+
+      <div className="vendorTasks__summary vendorTasks__panel">
+        <div className="vendorTasks__project">
+          <span className="vendorTasks__icon"><FiHome aria-hidden="true" /></span>
+          <div><span>Project</span><strong>{projectName || project.projectName}</strong></div>
         </div>
-        {projectName ? (
-          <span className="dashboardSection__chip">{projectName}</span>
-        ) : null}
+        <div className="vendorTasks__status">
+          <span>Status</span>
+          <strong className="vendorTasks__badge is-in-progress">{project.projectStatus || "Not available"}</strong>
+        </div>
+        <FormSelect
+          label="Vendor Task Category"
+          value={selectedCategory}
+          options={[{ value: "", label: "All Categories" }, ...categories.map((name) => ({ value: name, label: name }))]}
+          onChange={(value) => { setCategory(value); setTaskFilter("recent"); }}
+          className="vendorTasks__category"
+        />
       </div>
 
-      <div className="dashboardVendorGrid">
-        {vendors.map((vendor, index) => {
-          const vendorCompletion = Math.round(vendor.completionPercentage || 0);
+      <section className="vendorTasks__overview" aria-labelledby="vendor-overview-title">
+        <div className="vendorTasks__sectionHeading">
+          <h3 id="vendor-overview-title">Vendor Task Overview</h3>
+          <button type="button" className="vendorTasks__button" onClick={() => setTaskFilter(taskFilter === "all" ? "recent" : "all")}>
+            {taskFilter === "all" ? "Show Recent Tasks" : "View All Tasks"} <FiArrowRight aria-hidden="true" />
+          </button>
+        </div>
+        {hasUnavailableTasks && <p role="status">Some vendor tasks could not be loaded. Totals reflect available tasks.</p>}
+        <div className="vendorTasks__stats">
+          {stats.map(({ label, count, icon: Icon, tone }) => (
+            <div className={`vendorTasks__panel vendorTasks__stat is-${tone}`} key={label}>
+              <span className="vendorTasks__icon"><Icon aria-hidden="true" /></span>
+              <div><strong>{count}</strong><span>{label}</span></div>
+              <progress value={count} max={tasks.length || 1} aria-label={label} />
+            </div>
+          ))}
+        </div>
+      </section>
 
-          return (
-            <motion.article
-              key={`${vendor.vendorName}-${index}`}
-              className="dashboardVendorCard"
-              variants={fadeUpItem}
-            >
-              <button
-                type="button"
-                className="dashboardVendorCard__trigger"
-                onClick={() => openVendorTasks(vendor.vendorName)}
-                aria-haspopup="dialog"
-              >
-                <div className="dashboardVendorCard__content">
-                  <div className="dashboardVendorCard__top">
-                    <span
-                      className="dashboardVendorCard__avatar"
-                      aria-hidden="true"
-                    >
-                      <VendorCategoryIcon category={vendor.vendorCategory} />
-                    </span>
-                    <span className="dashboardVendorCard__badge">
-                      {vendorCompletion >= 100
-                        ? "Completed"
-                        : vendorCompletion >= 60
-                          ? "On Schedule"
-                          : vendorCompletion > 0
-                            ? "Active Phase"
-                            : "Not Started"}
-                    </span>
-                  </div>
+      <div className="vendorTasks__columns">
+        <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-list-title">
+          <div className="vendorTasks__sectionHeading">
+            <h3 id="vendor-task-list-title">{taskFilter === "due" ? "Tasks Due in the Next 7 Days" : taskFilter === "all" ? "All Vendor Tasks" : "Recent Vendor Tasks"}</h3>
+            <button type="button" className="vendorTasks__textButton" onClick={() => setTaskFilter(taskFilter === "recent" ? "all" : "recent")}>
+              {taskFilter === "recent" ? "View All" : "Show Recent"} <FiArrowRight aria-hidden="true" />
+            </button>
+          </div>
+          {visibleTasks.length ? (
+            <ul className="vendorTasks__list">
+              {visibleTasks.map(({ task, vendor, index }) => {
+                const status = formatTaskStatusKey(task.status);
+                return (
+                  <li key={`${vendor.vendorName}-${index}`}>
+                    <button type="button" aria-haspopup="dialog" onClick={() => setActiveVendor(vendor.vendorName)}>
+                      <span className="vendorTasks__icon" aria-hidden="true"><VendorCategoryIcon category={vendor.vendorCategory} /></span>
+                      <span className="vendorTasks__taskName"><strong>{task.taskName}</strong><small>{vendor.vendorName}</small></span>
+                      <span className={`vendorTasks__badge is-${status}`}>{task.status || "Pending"}</span>
+                      <span className="vendorTasks__date"><FiCalendar aria-hidden="true" /> {formatDate(task.dueDate) || "No due date"}</span>
+                      <FiChevronRight className="vendorTasks__arrow" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="vendorTasks__empty">No tasks to show in this view.</p>}
+        </section>
 
-                  <h3 className="dashboardVendorCard__title">
-                    {vendor.vendorCategory || "Assigned Work"}
-                  </h3>
-
-                  <div className="dashboardVendorCard__progress">
-                    <div className="dashboardVendorCard__progressMeta">
-                      <span>Progress</span>
-                      <strong>{vendorCompletion}%</strong>
-                    </div>
-                    <div className="dashboardProgressBar dashboardProgressBar--thin">
-                      <motion.div
-                        className="dashboardProgressBar__fill dashboardProgressBar__fill--neon"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${vendorCompletion}%` }}
-                        transition={{
-                          duration: 0.9,
-                          delay: index * 0.08,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      />
-                    </div>
-                    <div className="dashboardVendorCard__footer">
-                      <span>Completion status</span>
-                      <strong>
-                        {vendorCompletion >= 100 ? "Completed" : "In progress"}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <span className="dashboardVendorCard__toggleHint">
-                    <span>View tasks</span>
-                    <FiArrowRight aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
-            </motion.article>
-          );
-        })}
+        <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-progress-title">
+          <div className="vendorTasks__sectionHeading"><h3 id="vendor-task-progress-title">Vendor Task Breakdown</h3></div>
+          <div className="vendorTasks__progress">
+            <div className="vendorTasks__ring" style={{ background: chartBackground }}>
+              <strong title={selectedCategory ? `${selectedCategory} progress` : "Overall project progress"}>{chartProgress}%</strong>
+            </div>
+            <dl className="vendorTasks__legend">
+              {stats.slice(1).map(({ label, count, tone }) => (
+                <div key={label} className={`is-${tone}`}><dt>{label}</dt><dd>{count}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </section>
       </div>
+
+      <aside className="vendorTasks__panel vendorTasks__next">
+        <span className="vendorTasks__icon"><FiZap aria-hidden="true" /></span>
+        <div>
+          <h3>Next Update</h3>
+          <p>{dueSoon.length === 1 ? "1 vendor task is" : `${dueSoon.length} vendor tasks are`} due in the next 7 days.</p>
+        </div>
+        {dueSoon.length > 0 && (
+          <button type="button" className="vendorTasks__button" onClick={() => {
+            setTaskFilter("due");
+            document.getElementById("vendor-task-list-title")?.scrollIntoView({ block: "nearest" });
+          }}>
+            View Details <FiArrowRight aria-hidden="true" />
+          </button>
+        )}
+      </aside>
 
       <VendorTaskModal
-        vendor={
-          vendors.find((vendor) => vendor.vendorName === activeVendor) || null
-        }
-        tasksInfo={activeVendor ? taskState[activeVendor] : undefined}
-        onClose={closeVendorTasks}
+        vendor={modalVendor || null}
+        tasksInfo={modalVendor ? { loading: false, data: taskState[modalVendor.vendorName] } : undefined}
+        onClose={() => setActiveVendor(null)}
       />
-
       <QuickLinks exclude="vendor" onNavigate={onNavigate} />
-    </motion.section>
+    </section>
   );
 }
 
-// Payment Terms tab: milestone payment schedule with paid/due status per term.
 function PaymentTermsTab({
   projectName,
   fallbackProjectName,
@@ -3869,7 +3891,7 @@ export function DashboardPage() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={deferredDashboardTab}
-                className={`dashboardContent${(deferredDashboardTab === "profile" || deferredDashboardTab === "status" || deferredDashboardTab === "documents" || deferredDashboardTab === "cases" || deferredDashboardTab === "notifications" || deferredDashboardTab === "payment" || deferredDashboardTab === "projectDetails" || deferredDashboardTab === "supervisor" || deferredDashboardTab === "siteVisit" || (deferredDashboardTab === "approvals" && (deferredApproval === "3D Design Approvals" || deferredApproval === "Proforma Invoice Approvals" || deferredApproval === "Budget Review Approvals" || deferredApproval === "Payment Terms Approvals"))) ? " dashboardContent--wide" : ""}`}
+                className={`dashboardContent${(deferredDashboardTab === "profile" || deferredDashboardTab === "status" || deferredDashboardTab === "documents" || deferredDashboardTab === "cases" || deferredDashboardTab === "notifications" || deferredDashboardTab === "payment" || deferredDashboardTab === "vendor" || deferredDashboardTab === "projectDetails" || deferredDashboardTab === "supervisor" || deferredDashboardTab === "siteVisit" || (deferredDashboardTab === "approvals" && (deferredApproval === "3D Design Approvals" || deferredApproval === "Proforma Invoice Approvals" || deferredApproval === "Budget Review Approvals" || deferredApproval === "Payment Terms Approvals"))) ? " dashboardContent--wide" : ""}`}
                 initial={{ opacity: 0, y: 22 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
@@ -4292,9 +4314,10 @@ export function DashboardPage() {
                 ) : null}
                 {deferredDashboardTab === "vendor" ? (
                   <VendorTasksTab
+                    key={selectedLeadJourney?.id || activeProjectId || activeProjectName}
                     contactId={contactId}
-                    projectId={activeProjectId}
-                    projectName={activeProjectName}
+                    projectId={selectedLeadJourney?.id || activeProjectId}
+                    projectName={selectedLeadJourney?.name || activeProjectName}
                     projects={latestContactProjects}
                     onNavigate={handleTabChange}
                   />

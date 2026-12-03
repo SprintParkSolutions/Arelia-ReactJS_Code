@@ -4,7 +4,8 @@
 .supportCases,
 .notificationsPage,
 .dashboardPayments,
-.paymentTerms {
+.paymentTerms,
+.vendorTasks {
   --design-gold: #f0cb81;
   --design-border: #b7985a40;
   --design-text: #f4efe8;
