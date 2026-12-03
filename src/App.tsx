@@ -18,6 +18,7 @@ import { useAuth } from './context/AuthContext'
 import { trackPageView } from './utils/analytics'
 
 import { Footer } from './pages/Footer'
+import { NotFoundPage } from './pages/NotFoundPage'
 import { HomePage } from './pages/HomePage'
 import { AboutPage } from './pages/AboutPage'
 import { HyderabadInteriorDesignPage } from './pages/HyderabadInteriorDesignPage'
@@ -54,6 +55,14 @@ const portalEntryPaths = [
   ...Object.keys(serviceCategories).map((category) => `/services/${category}`),
 ]
 
+const paymentPaths = {
+  history: '/payment/history',
+  success: '/payment/success/:paymentTermId',
+  failed: '/payment/failed/:paymentTermId',
+  receipt: '/payment/receipt/:paymentTermId',
+  gateway: '/payment/:paymentTermId',
+}
+
 function ScrollToTop() {
   const location = useLocation()
 
@@ -76,17 +85,15 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
   const { isAuthenticated } = useAuth()
   const location = useLocation()
 
-  const showsPortalEntry = isAuthenticated && portalEntryPaths.some(
-    (path) => matchPath(path, location.pathname),
-  )
+  const isPublicPage = portalEntryPaths.some((path) => matchPath(path, location.pathname))
+  const showsPortalEntry = isAuthenticated && isPublicPage
   const isHomeLoading = isLoading && location.pathname === '/' && !showsPortalEntry
-  const isLoginPage = Boolean(
-    matchPath({ path: '/login', end: true }, location.pathname),
-  )
+  const isLoginPage = Boolean(matchPath('/login', location.pathname))
   const isPortalPage = Boolean(
-    matchPath({ path: '/dashboard', end: true }, location.pathname) ||
-    matchPath('/payment/*', location.pathname),
+    matchPath('/dashboard', location.pathname) ||
+    Object.values(paymentPaths).some((path) => matchPath(path, location.pathname)),
   )
+  const isNotFoundPage = !isPublicPage && !isLoginPage && !isPortalPage
   const usesStandaloneLayout = showsPortalEntry || isLoginPage || isPortalPage
 
   useEffect(() => {
@@ -119,7 +126,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
           deferMs={2500}
         />
 
-        {!usesStandaloneLayout ? (
+        {!usesStandaloneLayout && !isNotFoundPage ? (
           <NavigationMenu
             onOpenConsultation={openConsultation}
           />
@@ -152,7 +159,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
               }}
             >
               {showsPortalEntry ? <ResumePortal /> : <Routes location={location}>
-                <Route path="*" element={<main className="legal-page"><div className="legal-page__hero-inner"><h1>Page not found</h1><p>This page is unavailable. <a href="/">Return to Arelia Space</a>.</p></div></main>} />
+                <Route path="*" element={<NotFoundPage isAuthenticated={isAuthenticated} />} />
                 <Route
                   path="/"
                   element={
@@ -220,7 +227,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 />
 
                 <Route
-                  path="/payment/history"
+                  path={paymentPaths.history}
                   element={
                     <ProtectedRoute>
                       <PaymentHistoryPage />
@@ -229,7 +236,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 />
 
                 <Route
-                  path="/payment/success/:paymentTermId"
+                  path={paymentPaths.success}
                   element={
                     <ProtectedRoute>
                       <PaymentResultPage status="success" />
@@ -238,7 +245,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 />
 
                 <Route
-                  path="/payment/failed/:paymentTermId"
+                  path={paymentPaths.failed}
                   element={
                     <ProtectedRoute>
                       <PaymentResultPage status="failed" />
@@ -247,7 +254,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 />
 
                 <Route
-                  path="/payment/receipt/:paymentTermId"
+                  path={paymentPaths.receipt}
                   element={
                     <ProtectedRoute>
                       <PaymentReceiptPage />
@@ -256,7 +263,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                 />
 
                 <Route
-                  path="/payment/:paymentTermId"
+                  path={paymentPaths.gateway}
                   element={
                     <ProtectedRoute>
                       <PaymentGatewayPage />
@@ -272,7 +279,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
           ) : null}
         </div>
 
-        {!isAuthenticated && !usesStandaloneLayout ? (
+        {!isAuthenticated && !usesStandaloneLayout && !isNotFoundPage ? (
           <SocialSidebar />
         ) : null}
 

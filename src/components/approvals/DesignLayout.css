@@ -1,3 +1,5 @@
+@import './DesignLayoutTheme.css';
+
 .dashboardSection .designLayout__heading {
   display: block;
   padding: .5rem 0 .75rem;
@@ -10,12 +12,10 @@
 .designLayout__description { margin-top: .4rem; font-size: .9rem; }
 .designReview { container-type: inline-size; }
 .designLayout {
-  --design-gold: #f0cb81;
-  --design-border: #b7985a40;
   display: grid;
   gap: .85rem;
   min-width: 0;
-  color: #f4efe8;
+  color: var(--design-text);
 }
 .designLayout.is-highlighted .designLayout__summary { border-color: var(--design-gold); }
 .designLayout__panel {
@@ -23,7 +23,7 @@
   padding: clamp(.85rem, 2vw, 1.15rem);
   border: 1px solid var(--design-border);
   border-radius: .95rem;
-  background: linear-gradient(135deg, #1d1914, #141210 65%, #1a1713);
+  background: var(--design-panel);
   overflow-wrap: anywhere;
 }
 .designLayout__panel h4 { margin: 0 0 .6rem; font-size: 1rem; }
@@ -33,7 +33,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: .85rem 1.2rem;
-  background: linear-gradient(110deg, #241d13, #191612 45%, #201a12);
+  background: var(--design-summary);
 }
 .designLayout__summary > div { min-width: 0; flex: 1 1 8rem; }
 .designLayout__projectName, .designLayout__summary .designLayout__reference, .designLayout__empty h4, .designLayout__external h4 {
@@ -50,7 +50,7 @@
   height: 3.35rem;
   border-radius: .65rem;
   color: var(--design-gold);
-  background: radial-gradient(ellipse, #554327, #30271b);
+  background: var(--design-icon);
   font-size: 1.75rem;
 }
 .designLayout .designReview__status { display: inline-flex; align-items: center; gap: .35rem; }
@@ -69,7 +69,7 @@
 }
 .designLayout__empty > svg { margin-bottom: .65rem; color: var(--design-gold); font-size: clamp(2.75rem, 7vw, 4rem); }
 .designLayout__empty p, .designLayout__statusMessage p, .designLayout__external > p, .designLayout__next p {
-  color: #d9d2c7;
+  color: var(--design-muted);
   font-size: .875rem;
   line-height: 1.45;
 }
@@ -296,7 +296,7 @@
   border-radius: .95rem;
   padding: .65rem .95rem;
   background: #191817;
-  color: #f4efe8;
+  color: var(--design-text);
   text-align: left;
   overflow-wrap: anywhere;
 }

@@ -47,3 +47,20 @@ it.each([
   expect(html).toContain(content)
   expect(html).not.toContain('Continue to Client Portal')
 })
+
+it.each([
+  [false, '/unknown-page', 'Return to Home'],
+  [true, '/payment/unknown/path', 'Return to Client Portal'],
+])('shows a headerless 404 with the footer (signed in: %s, path: %s)', (isSignedIn, path, action) => {
+  if (isSignedIn) {
+    localStorage.setItem(AUTH_STORAGE_KEYS.data, JSON.stringify({ contactId: 'contact1' }))
+    localStorage.setItem(AUTH_STORAGE_KEYS.token, 'contact1')
+    localStorage.setItem(AUTH_STORAGE_KEYS.loginAt, String(Date.now()))
+  }
+
+  const html = renderPage(path)
+  expect(html).toContain('<h1>Page not found</h1>')
+  expect(html).toContain(action)
+  expect(html).not.toContain('navigationMenu__bar')
+  expect(html).toContain('<footer')
+})

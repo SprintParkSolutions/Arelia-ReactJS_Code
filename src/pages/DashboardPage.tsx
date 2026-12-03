@@ -6,6 +6,7 @@ import { PaymentTermsPanel } from "../components/payment/PaymentTermsPanel";
 import { PendingApprovals } from "../components/approvals/PendingApprovals";
 import { buildPendingApprovals, type PendingItem } from "../components/approvals/pendingApprovalItems";
 import { ProjectStagePath } from "../components/ProjectStagePath";
+import { getProjectStage } from "../components/projectStages";
 import { ProjectJourney } from "../components/ProjectJourney";
 import { buildProjectJourneys } from "../components/projectJourneyData";
 import { ProjectTrackingNavigation } from "../components/ProjectTrackingNavigation";
@@ -48,6 +49,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiClock,
+  FiCheck,
   FiCreditCard,
   FiDownload,
   FiDroplet,
@@ -57,12 +59,15 @@ import {
   FiHeadphones,
   FiHome,
   FiImage,
+  FiInfo,
   FiLayers,
   FiLogOut,
   FiMail,
   FiMenu,
   FiPhone,
+  FiSearch,
   FiTool,
+  FiTrash2,
   FiUserCheck,
   FiX,
   FiZap,
@@ -105,6 +110,11 @@ import {
   type CustomerNotificationEntry,
 } from "../utils/customerNotifications";
 import "./DashboardPage.css";
+import "./ProjectStatus.css";
+import "./DocumentsReports.css";
+import "./SupportCases.css";
+import "./Notifications.css";
+import "./VendorTasks.css";
 
 const staggerTransition = {
   staggerChildren: 0.08,
@@ -157,6 +167,17 @@ function caseInProgressMessage(subject: string) {
   return `The Arelia team is now working on your support case "${subject}." We'll keep you updated on its progress.`;
 }
 
+function caseStatusUpdateMessage(subject: string, status: string) {
+  switch (slugifyStatus(status.trim())) {
+    case "in-progress":
+      return caseInProgressMessage(subject);
+    case "escalated":
+      return `The Arelia team is giving your support case "${subject}" additional attention. We'll keep you updated.`;
+    default:
+      return undefined;
+  }
+}
+
 const CASE_FOLLOW_UP_MESSAGE = "The Arelia team will contact you within 24 hours.";
 
 function renderNotificationMessage(notification: PortalNotification) {
@@ -165,12 +186,10 @@ function renderNotificationMessage(notification: PortalNotification) {
     if (raisedMessage) {
       return `${raisedMessage[1]} ${CASE_FOLLOW_UP_MESSAGE}`;
     }
-    const legacyStatus = /^(\[[^\r\n]*?\]\s+)?Case "([\s\S]+)" status changed from "[^"]*" to "(Closed|Resolved|In Progress)"\.$/i.exec(notification.message);
+    const legacyStatus = /^(\[[^\r\n]*?\]\s+)?Case "([\s\S]+)" status changed from "[^"]*" to "(Closed|Resolved|In Progress|Escalated)"\.$/i.exec(notification.message);
     if (legacyStatus) {
       const [, prefix, subject, status] = legacyStatus;
-      const message = slugifyStatus(status) === "in-progress"
-        ? caseInProgressMessage(subject)
-        : caseClosedMessage(subject);
+      const message = caseStatusUpdateMessage(subject, status) ?? caseClosedMessage(subject);
       return (prefix || "") + message;
     }
   }
@@ -343,7 +362,7 @@ type NotificationVisibilityFilter = "unread" | "all";
 
 const NOTIFICATION_POLL_INTERVAL_MS = 60 * 1000;
 const MAX_STORED_NOTIFICATIONS = 30;
-const NOTIFICATIONS_PER_PAGE = 10;
+const NOTIFICATIONS_PER_PAGE = 5;
 const SUPPORT_CASE_PROJECT_MAP_STORAGE_PREFIX = "supportCaseProjectMap";
 
 // Builds the per-contact-per-project localStorage keys used to persist the
@@ -972,7 +991,8 @@ type QuickLinkTarget =
   | "payment"
   | "documents"
   | "cases"
-  | "notifications";
+  | "notifications"
+  | "approvals";
 
 const quickLinkDirectory: Array<{
   target: QuickLinkTarget;
@@ -997,6 +1017,12 @@ const quickLinkDirectory: Array<{
     icon: FiBriefcase,
     label: "Vendor Tasks",
     description: "Track artisan and contractor progress",
+  },
+  {
+    target: "approvals",
+    icon: FiCheckCircle,
+    label: "Review & Approvals",
+    description: "Review project items awaiting approval",
   },
   {
     target: "payment",
@@ -1027,9 +1053,9 @@ function QuickLinks({
   onNavigate: (tab: QuickLinkTarget) => void;
 }) {
   const gridLinks = quickLinkDirectory.filter(
-    (link) => link.target !== exclude && link.target !== "profile",
+    (link) => link.target !== exclude && link.target !== "profile" && (link.target !== "approvals" || exclude === "payment"),
   );
-  const showProfileLink = exclude !== "profile";
+  const showProfileLink = exclude !== "profile" && exclude !== "payment";
 
   return (
     <div className="dashboardQuickLinksWrap">
@@ -1048,7 +1074,7 @@ function QuickLinks({
             </span>
             <div className="dashboardQuickLinks__copy">
               <strong>{label}</strong>
-              <p>{description}</p>
+              {exclude !== "payment" && <p>{description}</p>}
             </div>
             <FiArrowRight aria-hidden="true" />
           </motion.button>
@@ -1072,6 +1098,10 @@ function QuickLinks({
 }
 
 // Project Status tab: phase timeline, completion percentage, and vendor summary for the active project.
+function getProjectProgress(percentage?: number) {
+  return Math.min(100, Math.max(0, Math.round(percentage || 0)));
+}
+
 function ProjectStatusTab({
   contactId,
   projectId,
@@ -1120,117 +1150,86 @@ function ProjectStatusTab({
   if (!statusData)
     return <ProjectTrackingEmptyState message="Once your project is set up, you’ll be able to follow its progress here." />;
 
-  const completion = Math.round(statusData.completionPercentage || 0);
+  const progress = getProjectProgress(statusData.completionPercentage);
   const totalProjectDays = getTotalProjectDays(
     statusData.startDate,
     statusData.endDate,
   );
   const remainingDaysLabel = getRemainingDaysLabel(
     statusData.endDate,
-    completion >= 100,
+    progress >= 100,
   );
+
+  const budget = statusData.budget == null
+    ? "Not available"
+    : `₹ ${statusData.budget.toLocaleString("en-IN")}`;
+  const stage = getProjectStage(statusData.projectStatus).label;
 
   return (
     <motion.section
-      className="dashboardSection"
+      className="projectStatus"
+      aria-labelledby="project-status-heading"
       initial="hidden"
       animate="visible"
       variants={{ visible: staggerTransition }}
     >
-      <div className="dashboardSection__heading">
-        <div>
-          <p className="dashboardSection__eyebrow">Project Status</p>
-          <h2 className="dashboardSection__title">{statusData.projectName}</h2>
+      <header className="projectStatus__heading">
+        <p className="projectStatus__breadcrumb">
+          Project Tracking <FiChevronRight aria-hidden="true" /> Project Status
+        </p>
+        <h2 id="project-status-heading">Project Status</h2>
+        <p>Track your project progress, key dates, budget, and important tasks at a glance.</p>
+      </header>
+
+      <div className="projectStatus__summary">
+        <div className="projectStatus__project">
+          <span className="projectStatus__icon"><FiHome aria-hidden="true" /></span>
+          <div>
+            <p>Project</p>
+            <strong>{statusData.projectName}</strong>
+            {statusData.projectType && <small>{statusData.projectType}</small>}
+          </div>
         </div>
-        <span className="dashboardSection__chip">
-          {statusData.projectStatus || "Active"}
-        </span>
+        <div>
+          <p>Status</p>
+          <strong className="projectStatus__badge">{statusData.projectStatus || "Active"}</strong>
+        </div>
+        <div>
+          <p>Project Budget</p>
+          <strong>{budget}</strong>
+        </div>
       </div>
 
       <ProjectStagePath status={statusData.projectStatus} />
 
-      <div className="dashboardStatusLayout dashboardStatusLayout--metrics">
-        <motion.article
-          className="dashboardSpotlightCard"
-          variants={fadeUpItem}
-        >
-          <div className="dashboardSpotlightCard__head">
-            <span>Overall Delivery Progress</span>
-            <strong>{completion}%</strong>
+      <div className="projectStatus__metrics">
+        <article className="projectStatus__progress">
+          <div className="projectStatus__progressHeading">
+            <h3 id="project-status-progress">Overall Project Progress</h3>
+            <strong aria-hidden="true">{progress}%</strong>
           </div>
-          <div className="dashboardProgressBar">
-            <motion.div
-              className="dashboardProgressBar__fill"
-              initial={{ width: 0 }}
-              animate={{ width: `${completion}%` }}
-              transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-            />
+          <progress aria-labelledby="project-status-progress" value={progress} max={100} />
+          <div className="projectStatus__progressMeta">
+            <span><FiCreditCard aria-hidden="true" /> Budget {budget}</span>
+            <span><FiInfo aria-hidden="true" /> Updated in real time</span>
           </div>
+        </article>
 
-          {statusData.projectType ? (
-            <motion.div
-              className="dashboardSpotlightCard__projectType"
-              initial={{ opacity: 0, scale: 0.85, y: 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{
-                delay: 0.75,
-                duration: 0.4,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-            >
-              <FiHome aria-hidden="true" />
-              <span>{statusData.projectType}</span>
-            </motion.div>
-          ) : null}
-
-          <div className="dashboardSpotlightCard__meta">
-            <span>
-              Budget:{" "}
-              {statusData.budget
-                ? `Rs ${statusData.budget.toLocaleString()}`
-                : "Not available"}
-            </span>
-            <span>Updated in real time</span>
-          </div>
-        </motion.article>
-
-        <motion.div className="dashboardMetricGrid" variants={fadeUpItem}>
-          <InfoCard
-            icon={<FiBriefcase />}
-            label="Status"
-            value={statusData.projectStatus}
-          />
-          <InfoCard
-            icon={<FiCreditCard />}
-            label="Estimated Budget"
-            value={
-              statusData.budget
-                ? `Rs ${statusData.budget.toLocaleString()}`
-                : null
-            }
-          />
-          <InfoCard
-            icon={<FiCalendar />}
-            label="Start Date"
-            value={formatDate(statusData.startDate)}
-          />
-          <InfoCard
-            icon={<FiCalendar />}
-            label="Estimated End Date"
-            value={formatDate(statusData.endDate)}
-          />
-          <InfoCard
-            icon={<FiCalendar />}
-            label="Total Project Days"
-            value={totalProjectDays}
-          />
-          <InfoCard
-            icon={<FiClock />}
-            label="Remaining Days Pending"
-            value={remainingDaysLabel}
-          />
-        </motion.div>
+        <div className="projectStatus__dates">
+          <InfoCard icon={<FiCalendar aria-hidden="true" />} label="Start Date" value={formatDate(statusData.startDate)} />
+          <InfoCard icon={<FiCalendar aria-hidden="true" />} label="Estimated End Date" value={formatDate(statusData.endDate)} />
+          <InfoCard icon={<FiCalendar aria-hidden="true" />} label="Total Project Days" value={totalProjectDays} />
+          <InfoCard icon={<FiClock aria-hidden="true" />} label="Remaining Days" value={remainingDaysLabel} />
+        </div>
       </div>
+
+      <aside className="projectStatus__next">
+        <span className="projectStatus__icon"><FiZap aria-hidden="true" /></span>
+        <div>
+          <h3>What's next?</h3>
+          <p>Your project is currently in the {stage} stage. We'll keep you updated on progress and key milestones.</p>
+        </div>
+      </aside>
 
       <QuickLinks exclude="status" onNavigate={onNavigate} />
     </motion.section>
@@ -1412,7 +1411,6 @@ function VendorTaskModal({
   );
 }
 
-// Vendor Tasks tab: grid of vendor cards, each opening a VendorTaskModal for task detail.
 function VendorTasksTab({
   contactId,
   projectId,
@@ -1426,179 +1424,198 @@ function VendorTasksTab({
   projects: ProjectStatusRecord[];
   onNavigate: (tab: QuickLinkTarget) => void;
 }) {
-  const [vendors, setVendors] = useState<ProjectVendor[]>([]);
+  const [project, setProject] = useState<ProjectStatusRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeVendor, setActiveVendor] = useState<string | null>(null);
-  const [taskState, setTaskState] = useState<
-    Record<
-      string,
-      { loading: boolean; data: ProjectVendorTasksResponse | null }
-    >
-  >({});
+  const [category, setCategory] = useState("");
+  const [taskFilter, setTaskFilter] = useState<"recent" | "all" | "due">("recent");
+  const [taskState, setTaskState] = useState<Record<string, ProjectVendorTasksResponse | null>>({});
 
   useEffect(() => {
-    async function loadVendors() {
-      setIsLoading(true);
-      setActiveVendor(null);
-      setTaskState({});
-
-      const matched = projects.find(
-        (project) => (project.id || project.projectName) === projectId,
-      );
-      if (matched) {
-        setVendors(matched.vendors || []);
-        setIsLoading(false);
-        return;
-      }
-
-      const res = await getProjectStatus(contactId, projectId);
-      if (res?.success && res.projects.length > 0) {
-        setVendors(res.projects[0].vendors || []);
-      }
+    let cancelled = false;
+    async function loadTasks() {
+      const matched = projects.find((item) => (item.id || item.projectName) === projectId);
+      const response = matched ? undefined : await getProjectStatus(contactId, projectId);
+      const record = matched || (response?.success ? response.projects[0] : undefined);
+      const id = record?.id || projectId;
+      const names = [...new Set(record?.vendors.map((vendor) => vendor.vendorName) || [])];
+      if (cancelled) return;
+      const entries = id
+        ? await Promise.all(names.map(async (name) => [name, await getVendorTasks(id, name)] as const))
+        : [];
+      if (cancelled) return;
+      setProject(record || null);
+      setTaskState(Object.fromEntries(entries));
       setIsLoading(false);
     }
-    void loadVendors();
+    void loadTasks();
+    return () => { cancelled = true; };
   }, [contactId, projectId, projects]);
 
-  const openVendorTasks = (vendorName: string) => {
-    setActiveVendor(vendorName);
-
-    if (!taskState[vendorName] && projectId) {
-      setTaskState((prev) => ({
-        ...prev,
-        [vendorName]: { loading: true, data: null },
-      }));
-      void getVendorTasks(projectId, vendorName).then((res) => {
-        setTaskState((prev) => ({
-          ...prev,
-          [vendorName]: { loading: false, data: res },
-        }));
-      });
-    }
-  };
-
-  const closeVendorTasks = () => setActiveVendor(null);
-
-  if (isLoading)
-    return <p className="dashboard-loading">Loading vendor tracking...</p>;
-  if (vendors.length === 0) {
-    return (
-      <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />
-    );
+  if (isLoading) return <p className="dashboard-loading">Loading vendor tracking...</p>;
+  if (!project?.vendors.length) {
+    return <ProjectTrackingEmptyState message="No vendors are currently assigned to this project." />;
   }
 
+  const categories = [...new Set(project.vendors.flatMap((vendor) => vendor.vendorCategory ? [vendor.vendorCategory] : []))].sort();
+  const selectedCategory = categories.includes(category) ? category : "";
+  const vendors = project.vendors.filter((vendor) => !selectedCategory || vendor.vendorCategory === selectedCategory);
+  const uniqueVendors = [...new Map(vendors.map((vendor) => [vendor.vendorName, vendor])).values()];
+  const tasks = uniqueVendors.flatMap((vendor) => {
+    const result = taskState[vendor.vendorName];
+    return result?.success ? result.tasks.map((task, index) => ({ task, vendor, index })) : [];
+  }).sort((a, b) => {
+    const timestamp = ({ task }: typeof a) => Date.parse(task.completedDate || task.startDate || task.dueDate || "") || 0;
+    return timestamp(b) - timestamp(a);
+  });
+  const hasUnavailableTasks = uniqueVendors.some((vendor) => !taskState[vendor.vendorName]?.success);
+  const completed = tasks.filter(({ task }) => formatTaskStatusKey(task.status) === "completed").length;
+  const inProgress = tasks.filter(({ task }) => formatTaskStatusKey(task.status) === "in-progress").length;
+  const pending = tasks.length - completed - inProgress;
+  const completedShare = tasks.length ? completed / tasks.length * 100 : 0;
+  const activeShareEnd = tasks.length ? (completed + inProgress) / tasks.length * 100 : 0;
+  const categoryProgressValues = vendors.flatMap(({ completionPercentage }) =>
+    completionPercentage == null ? [] : [completionPercentage],
+  );
+  const categoryProgress = categoryProgressValues.length
+    ? categoryProgressValues.reduce((sum, value) => sum + value, 0) / categoryProgressValues.length
+    : completedShare;
+  const chartProgress = getProjectProgress(
+    selectedCategory ? categoryProgress : project.completionPercentage,
+  );
+  const chartBackground = tasks.length
+    ? `conic-gradient(var(--vendor-completed) 0% ${completedShare}%, var(--design-gold) ${completedShare}% ${activeShareEnd}%, var(--vendor-pending) ${activeShareEnd}% 100%)`
+    : undefined;
+  const today = new Date();
+  const startOfToday = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const dueSoon = tasks.filter(({ task }) => {
+    const due = Date.parse(task.dueDate?.slice(0, 10) || "");
+    return formatTaskStatusKey(task.status) !== "completed" &&
+      due >= startOfToday && due < startOfToday + 7 * 86400000;
+  });
+  const visibleTasks = taskFilter === "due" ? dueSoon : taskFilter === "all" ? tasks : tasks.slice(0, 4);
+  const stats = [
+    { label: "Total Tasks", count: tasks.length, icon: FiBriefcase, tone: "total" },
+    { label: "Completed", count: completed, icon: FiCheckCircle, tone: "completed" },
+    { label: "In Progress", count: inProgress, icon: FiClock, tone: "in-progress" },
+    { label: "Pending", count: pending, icon: FiCalendar, tone: "pending" },
+  ];
+  const modalVendor = project.vendors.find((vendor) => vendor.vendorName === activeVendor);
+
   return (
-    <motion.section
-      className="dashboardSection"
-      initial="hidden"
-      animate="visible"
-      variants={{ visible: staggerTransition }}
-    >
-      <div className="dashboardSection__heading">
-        <div>
-          <p className="dashboardSection__eyebrow">On-Site Progress</p>
-          <h2 className="dashboardSection__title">
-            Vendor tasks and on-site progress
-          </h2>
-          <p className="dashboardSection__lead">
-            Real-time progress tracking for every artisan and contractor working
-            on your project.
-          </p>
+    <section className="vendorTasks" aria-labelledby="vendor-tasks-title">
+      <header className="vendorTasks__header">
+        <p className="vendorTasks__breadcrumb">Project Tracking <FiChevronRight aria-hidden="true" /> Vendor Tasks</p>
+        <h2 id="vendor-tasks-title" className="dashboardSection__title">Vendor Tasks</h2>
+        <p className="dashboardSection__lead">Track artisan and contractor progress for your project.</p>
+      </header>
+
+      <div className="vendorTasks__summary vendorTasks__panel">
+        <div className="vendorTasks__project">
+          <span className="vendorTasks__icon"><FiHome aria-hidden="true" /></span>
+          <div><span>Project</span><strong>{projectName || project.projectName}</strong></div>
         </div>
-        {projectName ? (
-          <span className="dashboardSection__chip">{projectName}</span>
-        ) : null}
+        <div className="vendorTasks__status">
+          <span>Status</span>
+          <strong className="vendorTasks__badge is-in-progress">{project.projectStatus || "Not available"}</strong>
+        </div>
+        <FormSelect
+          label="Vendor Task Category"
+          value={selectedCategory}
+          options={[{ value: "", label: "All Categories" }, ...categories.map((name) => ({ value: name, label: name }))]}
+          onChange={(value) => { setCategory(value); setTaskFilter("recent"); }}
+          className="vendorTasks__category"
+        />
       </div>
 
-      <div className="dashboardVendorGrid">
-        {vendors.map((vendor, index) => {
-          const vendorCompletion = Math.round(vendor.completionPercentage || 0);
+      <section className="vendorTasks__overview" aria-labelledby="vendor-overview-title">
+        <div className="vendorTasks__sectionHeading">
+          <h3 id="vendor-overview-title">Vendor Task Overview</h3>
+          <button type="button" className="vendorTasks__button" onClick={() => setTaskFilter(taskFilter === "all" ? "recent" : "all")}>
+            {taskFilter === "all" ? "Show Recent Tasks" : "View All Tasks"} <FiArrowRight aria-hidden="true" />
+          </button>
+        </div>
+        {hasUnavailableTasks && <p role="status">Some vendor tasks could not be loaded. Totals reflect available tasks.</p>}
+        <div className="vendorTasks__stats">
+          {stats.map(({ label, count, icon: Icon, tone }) => (
+            <div className={`vendorTasks__panel vendorTasks__stat is-${tone}`} key={label}>
+              <span className="vendorTasks__icon"><Icon aria-hidden="true" /></span>
+              <div><strong>{count}</strong><span>{label}</span></div>
+              <progress value={count} max={tasks.length || 1} aria-label={label} />
+            </div>
+          ))}
+        </div>
+      </section>
 
-          return (
-            <motion.article
-              key={`${vendor.vendorName}-${index}`}
-              className="dashboardVendorCard"
-              variants={fadeUpItem}
-            >
-              <button
-                type="button"
-                className="dashboardVendorCard__trigger"
-                onClick={() => openVendorTasks(vendor.vendorName)}
-                aria-haspopup="dialog"
-              >
-                <div className="dashboardVendorCard__content">
-                  <div className="dashboardVendorCard__top">
-                    <span
-                      className="dashboardVendorCard__avatar"
-                      aria-hidden="true"
-                    >
-                      <VendorCategoryIcon category={vendor.vendorCategory} />
-                    </span>
-                    <span className="dashboardVendorCard__badge">
-                      {vendorCompletion >= 100
-                        ? "Completed"
-                        : vendorCompletion >= 60
-                          ? "On Schedule"
-                          : vendorCompletion > 0
-                            ? "Active Phase"
-                            : "Not Started"}
-                    </span>
-                  </div>
+      <div className="vendorTasks__columns">
+        <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-list-title">
+          <div className="vendorTasks__sectionHeading">
+            <h3 id="vendor-task-list-title">{taskFilter === "due" ? "Tasks Due in the Next 7 Days" : taskFilter === "all" ? "All Vendor Tasks" : "Recent Vendor Tasks"}</h3>
+            <button type="button" className="vendorTasks__textButton" onClick={() => setTaskFilter(taskFilter === "recent" ? "all" : "recent")}>
+              {taskFilter === "recent" ? "View All" : "Show Recent"} <FiArrowRight aria-hidden="true" />
+            </button>
+          </div>
+          {visibleTasks.length ? (
+            <ul className="vendorTasks__list">
+              {visibleTasks.map(({ task, vendor, index }) => {
+                const status = formatTaskStatusKey(task.status);
+                return (
+                  <li key={`${vendor.vendorName}-${index}`}>
+                    <button type="button" aria-haspopup="dialog" onClick={() => setActiveVendor(vendor.vendorName)}>
+                      <span className="vendorTasks__icon" aria-hidden="true"><VendorCategoryIcon category={vendor.vendorCategory} /></span>
+                      <span className="vendorTasks__taskName"><strong>{task.taskName}</strong><small>{vendor.vendorName}</small></span>
+                      <span className={`vendorTasks__badge is-${status}`}>{task.status || "Pending"}</span>
+                      <span className="vendorTasks__date"><FiCalendar aria-hidden="true" /> {formatDate(task.dueDate) || "No due date"}</span>
+                      <FiChevronRight className="vendorTasks__arrow" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="vendorTasks__empty">No tasks to show in this view.</p>}
+        </section>
 
-                  <h3 className="dashboardVendorCard__title">
-                    {vendor.vendorCategory || "Assigned Work"}
-                  </h3>
-
-                  <div className="dashboardVendorCard__progress">
-                    <div className="dashboardVendorCard__progressMeta">
-                      <span>Progress</span>
-                      <strong>{vendorCompletion}%</strong>
-                    </div>
-                    <div className="dashboardProgressBar dashboardProgressBar--thin">
-                      <motion.div
-                        className="dashboardProgressBar__fill dashboardProgressBar__fill--neon"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${vendorCompletion}%` }}
-                        transition={{
-                          duration: 0.9,
-                          delay: index * 0.08,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      />
-                    </div>
-                    <div className="dashboardVendorCard__footer">
-                      <span>Completion status</span>
-                      <strong>
-                        {vendorCompletion >= 100 ? "Completed" : "In progress"}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <span className="dashboardVendorCard__toggleHint">
-                    <span>View tasks</span>
-                    <FiArrowRight aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
-            </motion.article>
-          );
-        })}
+        <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-progress-title">
+          <div className="vendorTasks__sectionHeading"><h3 id="vendor-task-progress-title">Vendor Task Breakdown</h3></div>
+          <div className="vendorTasks__progress">
+            <div className="vendorTasks__ring" style={{ background: chartBackground }}>
+              <strong title={selectedCategory ? `${selectedCategory} progress` : "Overall project progress"}>{chartProgress}%</strong>
+            </div>
+            <dl className="vendorTasks__legend">
+              {stats.slice(1).map(({ label, count, tone }) => (
+                <div key={label} className={`is-${tone}`}><dt>{label}</dt><dd>{count}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </section>
       </div>
+
+      <aside className="vendorTasks__panel vendorTasks__next">
+        <span className="vendorTasks__icon"><FiZap aria-hidden="true" /></span>
+        <div>
+          <h3>Next Update</h3>
+          <p>{dueSoon.length === 1 ? "1 vendor task is" : `${dueSoon.length} vendor tasks are`} due in the next 7 days.</p>
+        </div>
+        {dueSoon.length > 0 && (
+          <button type="button" className="vendorTasks__button" onClick={() => {
+            setTaskFilter("due");
+            document.getElementById("vendor-task-list-title")?.scrollIntoView({ block: "nearest" });
+          }}>
+            View Details <FiArrowRight aria-hidden="true" />
+          </button>
+        )}
+      </aside>
 
       <VendorTaskModal
-        vendor={
-          vendors.find((vendor) => vendor.vendorName === activeVendor) || null
-        }
-        tasksInfo={activeVendor ? taskState[activeVendor] : undefined}
-        onClose={closeVendorTasks}
+        vendor={modalVendor || null}
+        tasksInfo={modalVendor ? { loading: false, data: taskState[modalVendor.vendorName] } : undefined}
+        onClose={() => setActiveVendor(null)}
       />
-
       <QuickLinks exclude="vendor" onNavigate={onNavigate} />
-    </motion.section>
+    </section>
   );
 }
 
-// Payment Terms tab: milestone payment schedule with paid/due status per term.
 function PaymentTermsTab({
   projectName,
   fallbackProjectName,
@@ -1650,14 +1667,20 @@ function PaymentTermsTab({
   }
 
   return (
-    <PaymentTermsPanel
-      terms={terms}
-      projectName={projectName}
-      contractBudget={contractBudget}
-      customerName={client?.name}
-      contactId={client?.contactId || client?.leadId}
-      onSupport={() => onNavigate("cases")}
-    />
+    <div className="dashboardPayments">
+      <PaymentTermsPanel
+        terms={terms}
+        projectName={projectName}
+        contractBudget={contractBudget}
+        customerName={client?.name}
+        contactId={client?.contactId || client?.leadId}
+        onSupport={() => onNavigate("cases")}
+      />
+      <section className="dashboardPayments__explore" aria-labelledby="payments-explore">
+        <h3 id="payments-explore">Explore Your Project</h3>
+        <QuickLinks exclude="payment" onNavigate={onNavigate} />
+      </section>
+    </div>
   );
 }
 
@@ -1666,9 +1689,47 @@ function PaymentTermsTab({
 // "new document" notification click).
 type ProjectArchiveTab = "photos" | "videos" | "documents" | "externalLinks";
 
+function ArchiveImage({
+  src,
+  fallbackSrc,
+  alt,
+  loading,
+}: {
+  src: string;
+  fallbackSrc?: string;
+  alt: string;
+  loading?: "lazy";
+}) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const usingFallback = failedSrc === src;
+  const canRetry = fallbackSrc && fallbackSrc !== src;
+
+  if (usingFallback && (!canRetry || fallbackFailed)) {
+    return (
+      <span className="documentsReports__imageFallback">
+        <FiImage aria-hidden="true" /> Image preview unavailable
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={usingFallback ? fallbackSrc : src}
+      alt={alt}
+      loading={loading}
+      onError={() => {
+        if (usingFallback) setFallbackFailed(true);
+        else setFailedSrc(src);
+      }}
+    />
+  );
+}
+
 function DocumentsTab({
   projectId,
   projectName,
+  projectStatus,
   weeklyUpdateExternalLink,
   onNavigate,
   highlightDocumentUrl,
@@ -1676,6 +1737,7 @@ function DocumentsTab({
 }: {
   projectId?: string;
   projectName?: string;
+  projectStatus?: string;
   weeklyUpdateExternalLink?: string;
   onNavigate: (tab: QuickLinkTarget) => void;
   highlightDocumentUrl?: string | null;
@@ -1690,6 +1752,7 @@ function DocumentsTab({
     title: string;
     subtitle?: string;
     href: string;
+    fallbackImageHref?: string;
     openHref?: string;
     downloadHref?: string;
     meta?: string;
@@ -1706,6 +1769,7 @@ function DocumentsTab({
     title: string;
     subtitle?: string;
     href: string;
+    fallbackImageHref?: string;
     openHref?: string;
     downloadHref?: string;
     meta?: string;
@@ -1827,29 +1891,36 @@ function DocumentsTab({
   return (
     <>
       <motion.section
-        className="dashboardSection"
+        className="documentsReports"
+        aria-labelledby="documents-reports-heading"
         initial="hidden"
         animate="visible"
         variants={{ visible: staggerTransition }}
       >
-        <div className="dashboardSection__heading">
-          <div>
-            <p className="dashboardSection__eyebrow">Project Archive</p>
-            <h2 className="dashboardSection__title">
-              Documents, reports, and visual references
-            </h2>
-            <p className="dashboardSection__lead">
-              Secure access to current-phase renders, floor plans, material
-              studies, and client documentation.
-            </p>
+        <header className="documentsReports__heading">
+          <p className="documentsReports__breadcrumb">
+            Project Tracking <FiChevronRight aria-hidden="true" /> Documents &amp; Reports
+          </p>
+          <h2 className="dashboardSection__title" id="documents-reports-heading">Documents, Reports, and Visual References</h2>
+          <p className="dashboardSection__lead">Secure access to current-phase renders, floor plans, material studies, and client documentation.</p>
+        </header>
+
+        <div className="documentsReports__summary">
+          <div className="documentsReports__project">
+            <FiHome className="documentsReports__projectIcon" aria-hidden="true" />
+            <dl>
+              <dt>Project</dt>
+              <dd>{projectName || "Current project"}</dd>
+            </dl>
           </div>
-          {projectName ? (
-            <span className="dashboardSection__chip">{projectName}</span>
-          ) : null}
+          <dl className="documentsReports__status">
+            <dt>Status</dt>
+            <dd>{projectStatus || "Not available"}</dd>
+          </dl>
         </div>
 
-        {mediaTabs.length > 1 || externalLink ? (
-          <div className="dashboardMediaToggle" role="tablist">
+        <div className="documentsReports__toolbar">
+          <div className="dashboardMediaToggle" role="tablist" aria-label="Project media">
             {hasPhotos ? (
               <button
                 type="button"
@@ -1905,7 +1976,7 @@ function DocumentsTab({
               </button>
             ) : null}
           </div>
-        ) : null}
+        </div>
 
         {effectiveTab === "photos" ? (
           <div className="dashboardImageGrid">
@@ -1920,6 +1991,7 @@ function DocumentsTab({
                   openPreview({
                     title: img.title,
                     href: img.imageUrl,
+                    fallbackImageHref: img.previewUrl,
                     openHref: img.imageUrl,
                     downloadHref: img.imageUrl,
                     subtitle: "Project image",
@@ -1929,17 +2001,14 @@ function DocumentsTab({
                 }
               >
                 <div className="dashboardImageCard__preview">
-                  <img src={img.imageUrl} alt={img.title} loading="lazy" />
+                  <ArchiveImage src={img.imageUrl} fallbackSrc={img.previewUrl} alt="" loading="lazy" />
                   <div className="dashboardImageCard__overlay">
-                    <span className="dashboardImageCard__tag">
-                      Private Archive
-                    </span>
                     <strong>{img.title}</strong>
                   </div>
                 </div>
                 <div className="dashboardImageCard__body">
                   <span className="dashboardImageCard__icon">
-                    <FiImage />
+                    <FiImage aria-hidden="true" />
                   </span>
                   <p>Click to preview</p>
                 </div>
@@ -2040,7 +2109,10 @@ function DocumentsTab({
           </div>
         )}
 
-        <QuickLinks exclude="documents" onNavigate={onNavigate} />
+        <section className="documentsReports__explore" aria-labelledby="documents-reports-explore">
+          <h3 id="documents-reports-explore">Explore Your Project</h3>
+          <QuickLinks exclude="documents" onNavigate={onNavigate} />
+        </section>
       </motion.section>
 
       {typeof document !== "undefined"
@@ -2136,8 +2208,10 @@ function DocumentsTab({
                               ) : null}
                             </>
                           ) : (
-                            <img
+                            <ArchiveImage
+                              key={selectedPreview.href}
                               src={selectedPreview.href}
+                              fallbackSrc={selectedPreview.fallbackImageHref}
                               alt={selectedPreview.title}
                             />
                           )}
@@ -2192,197 +2266,189 @@ function slugifyStatus(value?: string) {
   return (value || "unknown").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
 
-// Full-page Notifications tab: lists all notifications with absolute dates.
+const notificationCategoryByType = {
+  approvals: "approvals",
+  payment: "payments",
+  paymentDue: "payments",
+  cases: "support",
+  siteVisit: "project",
+  supervisor: "project",
+  projectDetails: "project",
+  status: "project",
+  vendor: "project",
+  documents: "project",
+} as const satisfies Record<PortalNotificationType, string>;
+
+type NotificationCategory = typeof notificationCategoryByType[PortalNotificationType];
+
+const notificationFilters = [
+  { key: "all", label: "All", icon: null },
+  { key: "approvals", label: "Approvals", icon: FiCheckCircle },
+  { key: "project", label: "Project & Vendor Task Updates", icon: FiLayers },
+  { key: "payments", label: "Payments", icon: FiCreditCard },
+  { key: "support", label: "Support", icon: FiHeadphones },
+  { key: "unread", label: "Unread", icon: FiBell },
+] as const;
+
+type NotificationPageFilter = NotificationCategory | NotificationVisibilityFilter;
+
 function NotificationsTab({
   notifications,
+  projectName,
   onNotificationClick,
   onMarkAllRead,
-  onNavigate,
   onDeleteNotification,
 }: {
   notifications: PortalNotification[];
+  projectName?: string;
   onNotificationClick: (n: PortalNotification) => void;
   onMarkAllRead: () => void;
-  onNavigate: (tab: QuickLinkTarget) => void;
   onDeleteNotification?: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [activeFilter, setActiveFilter] =
-    useState<NotificationVisibilityFilter>("unread");
-  const unreadNotifications = useMemo(
-    () => notifications.filter((notification) => !notification.read),
-    [notifications],
-  );
-  const visibleNotifications =
-    activeFilter === "unread" ? unreadNotifications : notifications;
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return visibleNotifications;
-    return visibleNotifications.filter((n) => {
-      const parts = [n.message, n.projectName || "", n.type || ""].join(" ").toLowerCase();
-      return parts.includes(q) || (n.caseId || "").toLowerCase().includes(q);
-    });
-  }, [visibleNotifications, query]);
+  const [activeFilter, setActiveFilter] = useState<NotificationPageFilter>("all");
+  const counts: Record<NotificationPageFilter, number> = {
+    all: notifications.length, approvals: 0, project: 0, payments: 0, support: 0, unread: 0,
+  };
+  for (const notification of notifications) {
+    counts[notificationCategoryByType[notification.type]]++;
+    if (!notification.read) counts.unread++;
+  }
+
+  const search = query.trim().toLowerCase();
+  const filtered = notifications.filter((notification) => {
+    const category = notificationCategoryByType[notification.type];
+    const matchesFilter = activeFilter === "all" ||
+      activeFilter === category ||
+      (activeFilter === "unread" && !notification.read);
+    const text = [notification.message, notification.projectName, notification.caseId, notification.type];
+    return matchesFilter && (!search || text.some((part) => part?.toLowerCase().includes(search)));
+  });
   const totalPages = Math.max(1, Math.ceil(filtered.length / NOTIFICATIONS_PER_PAGE));
   const safePage = Math.min(page, totalPages - 1);
-  const unreadCount = unreadNotifications.length;
-  const readCount = Math.max(0, notifications.length - unreadCount);
-  const emptyTitle =
-    activeFilter === "unread"
-      ? "No unread notifications right now."
-      : "No notifications yet.";
-  const emptyDescription = query
-    ? "Try another search term, project name, or case number."
-    : activeFilter === "unread"
-      ? "You're caught up. Switch to All notifications to review earlier updates."
-      : "New project updates, files, payments, and case alerts will appear here.";
+  const first = safePage * NOTIFICATIONS_PER_PAGE;
+  const last = Math.min(first + NOTIFICATIONS_PER_PAGE, filtered.length);
+  const firstPageButton = Math.max(0, Math.min(safePage - 2, totalPages - 5));
 
   return (
     <motion.section
-      className="dashboardSection"
+      className="notificationsPage"
+      aria-labelledby="notifications-title"
       initial="hidden"
       animate="visible"
       variants={{ visible: staggerTransition }}
     >
-      <div className="dashboardSection__heading">
-        <div>
-          <p className="dashboardSection__eyebrow">Notifications</p>
-          <h2 className="dashboardSection__title">Recent activity</h2>
-          <p className="dashboardSection__lead">
-            Unread notifications are shown first by default, with full history available anytime.
-          </p>
+      <header className="notificationsPage__header">
+        <p className="notificationsPage__breadcrumb">
+          Project Tracking <FiChevronRight aria-hidden="true" /> Notifications
+        </p>
+        <h2 id="notifications-title" className="dashboardSection__title">Recent Activity</h2>
+        <p className="dashboardSection__lead">
+          Get updates on your project, approvals, tasks, and key milestones.
+        </p>
+      </header>
+
+      <div className="notificationsPage__project">
+        <span className="notificationsPage__icon notificationsPage__projectIcon"><FiHome aria-hidden="true" /></span>
+        <div className="notificationsPage__projectCopy">
+          <span>Project</span>
+          <strong>{projectName || "Your projects"}</strong>
         </div>
-        <div className="dashboardSection__chip dashboardSection__chip--button">
-          <button type="button" onClick={onMarkAllRead}>Mark all read</button>
-        </div>
+        <button type="button" className="notificationsPage__mark" onClick={onMarkAllRead} disabled={!counts.unread}>
+          <FiCheck aria-hidden="true" /> Mark all read
+        </button>
       </div>
 
-      <div className="dashboardNotificationsTab__toolbar">
-        <div className="dashboardNotificationsTab__summary">
-          <div className="dashboardNotificationsTab__metric">
-            <span className="dashboardNotificationsTab__metricLabel">Unread</span>
-            <strong>{unreadCount}</strong>
-          </div>
-          <div className="dashboardNotificationsTab__metric">
-            <span className="dashboardNotificationsTab__metricLabel">Read</span>
-            <strong>{readCount}</strong>
-          </div>
-          <div className="dashboardNotificationsTab__metric">
-            <span className="dashboardNotificationsTab__metricLabel">Total</span>
-            <strong>{notifications.length}</strong>
-          </div>
+      <div className="notificationsPage__toolbar">
+        <div className="notificationsPage__filters" role="group" aria-label="Filter notifications">
+          {notificationFilters.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={activeFilter === key}
+              onClick={() => { setActiveFilter(key); setPage(0); }}
+            >
+              {Icon && <Icon aria-hidden="true" />}
+              <span>{label} ({counts[key]})</span>
+            </button>
+          ))}
         </div>
-
-        <div className="dashboardNotificationsTab__controls">
-          <div className="dashboardNotificationsFilter">
-            <button
-            type="button"
-            className={`dashboardNotificationsFilter__chip${
-              activeFilter === "unread" ? " is-active" : ""
-            }`}
-            onClick={() => {
-              setActiveFilter("unread");
-              setPage(0);
-            }}
-          >
-              Unread
-              {unreadCount > 0 ? (
-                <span className="dashboardNotificationsFilter__count">
-                  {unreadCount}
-                </span>
-              ) : null}
-            </button>
-            <button
-            type="button"
-            className={`dashboardNotificationsFilter__chip${
-              activeFilter === "all" ? " is-active" : ""
-            }`}
-            onClick={() => {
-              setActiveFilter("all");
-              setPage(0);
-            }}
-          >
-              All notifications
-              <span className="dashboardNotificationsFilter__count">
-                {notifications.length}
-              </span>
-            </button>
-          </div>
+        <label className="notificationsPage__search">
+          <FiSearch aria-hidden="true" />
           <input
+            type="search"
             aria-label="Search notifications"
-            className="dashboardNotificationsTab__search"
-            placeholder="Search notifications, project, or case id..."
+            placeholder="Search notifications"
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(0);
-            }}
+            onChange={(event) => { setQuery(event.target.value); setPage(0); }}
           />
-        </div>
+        </label>
       </div>
 
-      {filtered.length === 0 ? (
-        <motion.div
-          className="dashboardNotificationsTab__empty"
-          variants={fadeUpItem}
-        >
-          <div className="dashboardNotificationsTab__emptyIcon" aria-hidden="true">
-            <FiBell />
-          </div>
-          <div className="dashboardNotificationsTab__emptyCopy">
-            <strong>
-              {query ? "No notifications match your search." : emptyTitle}
-            </strong>
-            <p>{emptyDescription}</p>
-          </div>
-        </motion.div>
-      ) : (
-        <>
-          <ul className="dashboardWorkspace__notificationsList dashboardNotificationsTab__list">
-            {filtered
-              .slice(safePage * NOTIFICATIONS_PER_PAGE, (safePage + 1) * NOTIFICATIONS_PER_PAGE)
-              .map((notification) => (
-                <li key={notification.id} className="dashboardWorkspace__notificationRow">
-                  <button
-                    type="button"
-                    className={`dashboardWorkspace__notificationItem${notification.read ? '' : ' is-unread'}`}
-                    onClick={() => onNotificationClick(notification)}
-                  >
-                    <span className="dashboardWorkspace__notificationIcon" aria-hidden="true">
+      <div className="notificationsPage__panel">
+        {filtered.length === 0 ? (
+          <p className="notificationsPage__empty" role="status">
+            {search ? "No notifications match your search." : activeFilter === "unread" ? "You're caught up. No unread notifications." : "No notifications in this view."}
+          </p>
+        ) : (
+          <>
+            <ul className="notificationsPage__list">
+              {filtered.slice(first, last).map((notification) => (
+                <li key={notification.id} className={notification.read ? undefined : "is-unread"}>
+                  <button type="button" className="notificationsPage__row" onClick={() => onNotificationClick(notification)}>
+                    <span className="notificationsPage__icon" aria-hidden="true">
                       <NotificationTypeIcon type={notification.type} />
                     </span>
-                    <span className="dashboardWorkspace__notificationCopy">
-                      <span>{renderNotificationMessage(notification)}</span>
-                      <small>{formatRelativeTime(notification.timestamp)} · {formatTimestamp(notification.timestamp)}</small>
+                    <span className="notificationsPage__message">
+                      {!notification.read && <span className="sr-only">Unread. </span>}
+                      {renderNotificationMessage(notification)}
                     </span>
-                    {(notification.type !== "approvals" || notification.designId || notification.invoiceId || notification.budgetOpportunityId || notification.paymentOpportunityId) && <span className="dashboardNotificationsTab__notificationAction" aria-hidden="true"><FiArrowRight /></span>}
+                    <span className="notificationsPage__time" title={formatTimestamp(notification.timestamp)}>
+                      {formatTimestamp(notification.timestamp)} · {formatRelativeTime(notification.timestamp)}
+                    </span>
                   </button>
-                  {onDeleteNotification ? (
+                  {onDeleteNotification && (
                     <button
                       type="button"
-                      className="dashboardWorkspace__notificationDelete"
+                      className="notificationsPage__delete"
                       aria-label="Delete notification"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteNotification(notification.id);
-                      }}
-                    />
-                  ) : null}
+                      onClick={() => onDeleteNotification(notification.id)}
+                    >
+                      <FiTrash2 aria-hidden="true" />
+                    </button>
+                  )}
                 </li>
               ))}
-          </ul>
-          {totalPages > 1 ? (
-            <div className="dashboardNotificationsTab__pagination">
-              <button type="button" onClick={() => setPage(Math.max(0, safePage - 1))} disabled={safePage === 0}>Prev</button>
-              <span>{safePage * NOTIFICATIONS_PER_PAGE + 1}-{Math.min((safePage + 1) * NOTIFICATIONS_PER_PAGE, filtered.length)} of {filtered.length}</span>
-              <button type="button" onClick={() => setPage(Math.min(totalPages - 1, safePage + 1))} disabled={safePage === totalPages - 1}>Next</button>
-            </div>
-          ) : null}
-        </>
-      )}
+            </ul>
 
-      <QuickLinks exclude={"profile"} onNavigate={onNavigate} />
+            <footer className="notificationsPage__footer">
+              <span role="status">Showing {first + 1}–{last} of {filtered.length}</span>
+              {totalPages > 1 && (
+                <nav className="notificationsPage__pagination" aria-label="Notification pages">
+                  <button type="button" aria-label="Previous page" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
+                    <FiChevronLeft aria-hidden="true" />
+                  </button>
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstPageButton + index).map((number) => (
+                    <button
+                      key={number}
+                      type="button"
+                      aria-label={`Page ${number + 1}`}
+                      aria-current={safePage === number ? "page" : undefined}
+                      onClick={() => setPage(number)}
+                    >
+                      {number + 1}
+                    </button>
+                  ))}
+                  <button type="button" aria-label="Next page" disabled={safePage === totalPages - 1} onClick={() => setPage(safePage + 1)}>
+                    <FiChevronRight aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
+            </footer>
+          </>
+        )}
+      </div>
     </motion.section>
   );
 }
@@ -2447,9 +2513,8 @@ function collectCaseNotifications(contactId: string, cases: SupportCaseRecord[])
       notifications.push({
         id: `case-status:${item.caseId}:${Date.now()}`,
         type: "cases",
-        message: slugifyStatus(item.status.trim()) === "in-progress"
-          ? caseInProgressMessage(item.subject)
-          : `Case "${item.subject}" status changed from "${oldCase.status}" to "${item.status}".`,
+        message: caseStatusUpdateMessage(item.subject, item.status) ??
+          `Case "${item.subject}" status changed from "${oldCase.status}" to "${item.status}".`,
         caseId: item.caseId,
         timestamp: Date.now(),
         read: false,
@@ -2468,6 +2533,8 @@ type CaseStatusFilter = "All" | "Open" | "Closed";
 function CasesTab({
   contactId,
   projects,
+  projectName,
+  projectStatus,
   onNavigate,
   highlightCaseId,
   onHighlightHandled,
@@ -2476,6 +2543,8 @@ function CasesTab({
 }: {
   contactId: string;
   projects: SupportCaseOption[];
+  projectName?: string;
+  projectStatus?: string;
   onNavigate: (tab: QuickLinkTarget) => void;
   highlightCaseId?: string | null;
   onHighlightHandled?: () => void;
@@ -2486,6 +2555,8 @@ function CasesTab({
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<CaseStatusFilter>("All");
   const [projectFilter, setProjectFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [expandedCaseId, setExpandedCaseId] = useState<string | null>(null);
   const caseCardRefs = useRef<Record<string, HTMLElement | null>>({});
   const effectiveHighlightedCaseId =
     highlightCaseId && cases.some((item) => item.caseId === highlightCaseId)
@@ -2572,148 +2643,177 @@ function CasesTab({
     findMatchingProject(item)?.name ||
     "Project not assigned";
   const projectOptions = [
-    { id: "all", name: "All projects" },
+    { id: "all", name: "All Projects" },
     ...projects.map((project) => ({ id: project.id, name: project.name })),
   ];
+  const query = search.trim().toLowerCase();
   const visibleCases = visibleCasesByStatus.filter((item) => {
-    if (effectiveProjectFilter === "all") return true;
-    return findMatchingProject(item)?.id === effectiveProjectFilter;
+    const matchesProject = effectiveProjectFilter === "all" ||
+      findMatchingProject(item)?.id === effectiveProjectFilter;
+    return matchesProject && (!query || [
+      `Case #${item.caseNumber || ""}`,
+      item.subject,
+      item.description,
+      item.category,
+      item.priority,
+      item.status,
+      resolvedProjectName(item),
+    ].some((value) => value?.toLowerCase().includes(query)));
   });
 
   return (
     <motion.section
-      className="dashboardSection"
+      className="supportCases"
+      aria-labelledby="support-cases-title"
       initial="hidden"
       animate="visible"
       variants={{ visible: staggerTransition }}
     >
-      <div className="dashboardSection__heading">
+      <header className="supportCases__header">
         <div>
-          <p className="dashboardSection__eyebrow">Client Support</p>
-          <h2 className="dashboardSection__title">Your support cases</h2>
+          <p className="supportCases__breadcrumb">
+            Project Tracking <FiChevronRight aria-hidden="true" /> Support Cases
+          </p>
+          <h2 id="support-cases-title" className="dashboardSection__title">Your Support Cases</h2>
           <p className="dashboardSection__lead">
-            Track every request you&apos;ve raised with our team, along with its
-            current status, category, and priority.
+            Track every request you&apos;ve raised with our team, along with its current status, category, and priority.
           </p>
         </div>
-        <button
-          type="button"
-          className="dashboardSection__chip dashboardSection__chip--button"
-          onClick={onOpenSupportModal}
-        >
-          <FiHeadphones aria-hidden="true" />
-          <span>New Case</span>
+        <button type="button" className="supportCases__button" onClick={onOpenSupportModal}>
+          <FiHeadphones aria-hidden="true" /> New Case
         </button>
-      </div>
+      </header>
 
-      {cases.length === 0 ? (
-        <GlassEmptyState message="You haven't raised any support cases yet." />
-      ) : (
-        <>
-          <div className="dashboardMediaToggle" role="tablist">
-            {statusOptions.map(({ key, count }) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={statusFilter === key}
-                className={`dashboardMediaToggle__btn${statusFilter === key ? " is-active" : ""}`}
-                onClick={() => setStatusFilter(key)}
-              >
-                <span>{key}</span>
-                <span className="dashboardMediaToggle__count">{count}</span>
-              </button>
-            ))}
+      {projectName && (
+        <div className="supportCases__project">
+          <div>
+            <span className="supportCases__icon"><FiHome aria-hidden="true" /></span>
+            <dl className="supportCases__projectName">
+              <dt>Project</dt>
+              <dd>{projectName}</dd>
+            </dl>
           </div>
-
-          <div className="dashboardCaseFilters">
-            <div className="dashboardCaseFilters__summary">
-              <strong>Total Cases: {visibleCases.length}</strong>
-              <span>
-                {projectFilter === "all"
-                  ? "cases shown across all projects"
-                  : `cases shown for ${
-                      projectOptions.find((project) => project.id === projectFilter)
-                        ?.name || "selected project"
-                    }`}
-              </span>
-            </div>
-            <FormSelect
-              label="Project Filter"
-              value={effectiveProjectFilter}
-              options={projectOptions.map((project) => ({
-                label: project.name,
-                value: project.id,
-              }))}
-              onChange={setProjectFilter}
-              className="dashboardCaseFilters__project"
-            />
-          </div>
-
-          <div className="dashboardCaseGrid">
-            {visibleCases.map((item) => (
-              <motion.article
-                key={item.caseId}
-                ref={(node: HTMLElement | null) => {
-                  caseCardRefs.current[item.caseId] = node;
-                }}
-                className={`dashboardCaseCard${
-                  effectiveHighlightedCaseId === item.caseId
-                    ? " dashboardCaseCard--highlighted"
-                    : ""
-                }`}
-                variants={fadeUpItem}
-                whileHover={{ y: -3, transition: { duration: 0.2 } }}
-              >
-                <div className="dashboardCaseCard__header">
-                  <span className="dashboardCaseCard__eyebrow">
-                    Case #{item.caseNumber || "—"}
-                  </span>
-                  <span
-                    className={`dashboardCaseCard__status dashboardCaseCard__status--${slugifyStatus(item.status)}`}
-                  >
-                    {item.status || "Unknown"}
-                  </span>
-                </div>
-                <h3 className="dashboardCaseCard__title">{item.subject}</h3>
-                <p className="dashboardCaseCard__projectName">
-                  {resolvedProjectName(item)}
-                </p>
-                <div className="dashboardCaseCard__descriptionBlock">
-                  <span className="dashboardCaseCard__descriptionLabel">Description</span>
-                  <p className="dashboardCaseCard__description">
-                    {item.description || "No description provided."}
-                  </p>
-                </div>
-                <div className="dashboardCaseCard__meta">
-                  {item.category ? (
-                    <span>
-                      <FiLayers aria-hidden="true" />
-                      {item.category}
-                    </span>
-                  ) : null}
-                  {item.priority ? (
-                    <span
-                      className={`dashboardCaseCard__priority dashboardCaseCard__priority--${item.priority.toLowerCase()}`}
-                    >
-                      <FiZap aria-hidden="true" />
-                      {item.priority}
-                    </span>
-                  ) : null}
-                  {item.createdDate ? (
-                    <span>
-                      <FiCalendar aria-hidden="true" />
-                      {formatDate(item.createdDate)}
-                    </span>
-                  ) : null}
-                </div>
-              </motion.article>
-            ))}
-          </div>
-        </>
+          <dl className="supportCases__projectStatus">
+            <dt>Status</dt>
+            <dd className="supportCases__pill">{projectStatus || "Not available"}</dd>
+          </dl>
+        </div>
       )}
 
-      <QuickLinks exclude="cases" onNavigate={onNavigate} />
+      <div className="supportCases__stats">
+        {[
+          { label: "Total Cases", count: cases.length, icon: FiLayers },
+          { label: "Open", count: openCases.length, icon: FiClock },
+          { label: "Closed", count: closedCases.length, icon: FiCheckCircle },
+        ].map(({ label, count, icon: Icon }) => (
+          <div key={label}>
+            <span className="supportCases__icon"><Icon aria-hidden="true" /></span>
+            <span className="supportCases__statLabel">{label}</span>
+            <strong className="supportCases__statCount">{count}</strong>
+          </div>
+        ))}
+      </div>
+
+      <div className="supportCases__toolbar">
+        <div className="dashboardMediaToggle" role="group" aria-label="Filter by case status">
+          {statusOptions.map(({ key, count }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={statusFilter === key}
+              className={`dashboardMediaToggle__btn${statusFilter === key ? " is-active" : ""}`}
+              onClick={() => setStatusFilter(key)}
+            >
+              <span>{key === "All" ? "All Cases" : key}</span>
+              <span className="dashboardMediaToggle__count">{count}</span>
+            </button>
+          ))}
+        </div>
+        <div className="supportCases__filters">
+          <label className="supportCases__search">
+            <FiSearch aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search support cases"
+              placeholder="Search by case number, title or keyword"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <FormSelect
+            label="Filter cases by project"
+            hideLabel
+            value={effectiveProjectFilter}
+            options={projectOptions.map(({ id, name }) => ({ value: id, label: name }))}
+            onChange={setProjectFilter}
+            className="supportCases__projectFilter"
+          />
+        </div>
+      </div>
+
+      {visibleCases.length === 0 ? (
+        <GlassEmptyState message={cases.length ? "No support cases match your filters." : "You haven't raised any support cases yet."} />
+      ) : (
+        <table className="supportCases__table" role="table" aria-label="Support cases">
+          <thead role="rowgroup">
+            <tr role="row">
+              {["Case Number", "Title", "Category", "Priority", "Raised On", "Status", "Action"].map((label) => (
+                <th key={label} role="columnheader" scope="col">{label}</th>
+              ))}
+            </tr>
+          </thead>
+          {visibleCases.map((item) => {
+            const expanded = expandedCaseId === item.caseId;
+            const detailsId = `support-case-details-${item.caseId}`;
+            return (
+              <tbody key={item.caseId} role="rowgroup">
+                <tr
+                  role="row"
+                  ref={(node) => { caseCardRefs.current[item.caseId] = node; }}
+                  className={effectiveHighlightedCaseId === item.caseId ? "dashboardCaseCard--highlighted" : undefined}
+                >
+                  <td role="cell" data-label="Case Number"><span className="supportCases__pill">Case #{item.caseNumber || "—"}</span></td>
+                  <td role="cell" data-label="Title"><strong>{item.subject}</strong></td>
+                  <td role="cell" data-label="Category">{item.category || "—"}</td>
+                  <td role="cell" data-label="Priority">
+                    <span className={`supportCases__pill supportCases__priority--${slugifyStatus(item.priority)}`}>
+                      {item.priority || "—"}
+                    </span>
+                  </td>
+                  <td role="cell" data-label="Raised On">{formatDate(item.createdDate) || "—"}</td>
+                  <td role="cell" data-label="Status">
+                    <span className={`supportCases__pill supportCases__caseStatus is-${isClosedCase(item) ? "closed" : "open"}`}>
+                      {item.status || "Unknown"}
+                    </span>
+                  </td>
+                  <td role="cell" className="supportCases__action">
+                    <button
+                      type="button"
+                      className="supportCases__button"
+                      aria-expanded={expanded}
+                      aria-controls={detailsId}
+                      onClick={() => setExpandedCaseId(expanded ? null : item.caseId)}
+                    >
+                      {expanded ? "Hide Details" : "View Details"} <FiArrowRight aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+                <tr role="row" className="supportCases__details" id={detailsId} hidden={!expanded}>
+                  <td role="cell" colSpan={7}>
+                    <strong>{resolvedProjectName(item)}</strong>
+                    <p>{item.description || "No description provided."}</p>
+                  </td>
+                </tr>
+              </tbody>
+            );
+          })}
+        </table>
+      )}
+
+      <section className="supportCases__explore" aria-labelledby="support-cases-explore">
+        <h3 id="support-cases-explore">Explore Your Project</h3>
+        <QuickLinks exclude="cases" onNavigate={onNavigate} />
+      </section>
     </motion.section>
   );
 }
@@ -2922,9 +3022,9 @@ export function DashboardPage() {
     projects.find((project) => project.id === selectedProjectId) || projects[0];
   const activeProjectId = activeProject?.id || resolvedProject?.id;
   const activeProjectName = activeProject?.name || resolvedProject?.name;
-  const activeProjectExternalLink = latestContactProjects.find(
+  const activeProjectRecord = latestContactProjects.find(
     (project) => (project.id || project.projectName) === activeProjectId,
-  )?.weeklyUpdateExternalLink;
+  );
   const supportOptions = buildSupportCaseOptions(
     [
       ...projects,
@@ -3791,7 +3891,7 @@ export function DashboardPage() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={deferredDashboardTab}
-                className={`dashboardContent${(deferredDashboardTab === "profile" || deferredDashboardTab === "projectDetails" || deferredDashboardTab === "supervisor" || deferredDashboardTab === "siteVisit" || (deferredDashboardTab === "approvals" && (deferredApproval === "3D Design Approvals" || deferredApproval === "Proforma Invoice Approvals" || deferredApproval === "Budget Review Approvals" || deferredApproval === "Payment Terms Approvals"))) ? " dashboardContent--wide" : ""}`}
+                className={`dashboardContent${(deferredDashboardTab === "profile" || deferredDashboardTab === "status" || deferredDashboardTab === "documents" || deferredDashboardTab === "cases" || deferredDashboardTab === "notifications" || deferredDashboardTab === "payment" || deferredDashboardTab === "vendor" || deferredDashboardTab === "projectDetails" || deferredDashboardTab === "supervisor" || deferredDashboardTab === "siteVisit" || (deferredDashboardTab === "approvals" && (deferredApproval === "3D Design Approvals" || deferredApproval === "Proforma Invoice Approvals" || deferredApproval === "Budget Review Approvals" || deferredApproval === "Payment Terms Approvals"))) ? " dashboardContent--wide" : ""}`}
                 initial={{ opacity: 0, y: 22 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
@@ -4214,9 +4314,10 @@ export function DashboardPage() {
                 ) : null}
                 {deferredDashboardTab === "vendor" ? (
                   <VendorTasksTab
+                    key={selectedLeadJourney?.id || activeProjectId || activeProjectName}
                     contactId={contactId}
-                    projectId={activeProjectId}
-                    projectName={activeProjectName}
+                    projectId={selectedLeadJourney?.id || activeProjectId}
+                    projectName={selectedLeadJourney?.name || activeProjectName}
                     projects={latestContactProjects}
                     onNavigate={handleTabChange}
                   />
@@ -4235,7 +4336,8 @@ export function DashboardPage() {
                     key={activeProjectId}
                     projectId={activeProjectId}
                     projectName={activeProjectName}
-                    weeklyUpdateExternalLink={activeProjectExternalLink}
+                    projectStatus={activeProjectRecord?.projectStatus || activeProject?.status}
+                    weeklyUpdateExternalLink={activeProjectRecord?.weeklyUpdateExternalLink}
                     onNavigate={handleTabChange}
                     highlightDocumentUrl={highlightDocumentUrl}
                     onHighlightHandled={() => setHighlightDocumentUrl(null)}
@@ -4244,16 +4346,18 @@ export function DashboardPage() {
                 {deferredDashboardTab === "notifications" ? (
                   <NotificationsTab
                     notifications={visibleNotifications}
+                    projectName={activeProjectName}
                     onNotificationClick={handleNotificationClick}
                     onMarkAllRead={handleMarkAllNotificationsRead}
                     onDeleteNotification={handleDeleteNotification}
-                    onNavigate={handleTabChange}
                   />
                 ) : null}
                 {deferredDashboardTab === "cases" ? (
                   <CasesTab
                     contactId={contactId}
                     projects={supportOptions}
+                    projectName={activeProjectName}
+                    projectStatus={activeProjectRecord?.projectStatus || activeProject?.status}
                     onNavigate={handleTabChange}
                     highlightCaseId={highlightCaseId}
                     onHighlightHandled={() => setHighlightCaseId(null)}
@@ -4277,6 +4381,7 @@ function FormSelect({
   options,
   onChange,
   placeholder,
+  hideLabel = false,
   className,
 }: {
   label: string;
@@ -4284,9 +4389,11 @@ function FormSelect({
   options: Array<string | { label: string; value: string }>;
   onChange: (value: string) => void;
   placeholder?: string;
+  hideLabel?: boolean;
   className?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const normalizedOptions = options.map((option) =>
     typeof option === "string"
       ? { label: option, value: option }
@@ -4301,11 +4408,23 @@ function FormSelect({
       className={`dashboardSupportForm__field dashboardSupportForm__select${
         className ? ` ${className}` : ""
       }`}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && isOpen) {
+          event.stopPropagation();
+          setIsOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
     >
-      <span>{label}</span>
+      {!hideLabel && <span>{label}</span>}
       <button
         type="button"
+        ref={triggerRef}
         className="dashboardSupportForm__selectTrigger"
+        aria-label={hideLabel ? `${label}: ${selectedOption?.label || placeholder || "Select"}` : undefined}
         onClick={() => setIsOpen((current) => !current)}
         aria-expanded={isOpen}
       >
@@ -4339,6 +4458,7 @@ function FormSelect({
                   }`}
                   onClick={() => {
                     onChange(option.value);
+                    triggerRef.current?.focus();
                     setIsOpen(false);
                   }}
                 >
