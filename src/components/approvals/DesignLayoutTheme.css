@@ -1,0 +1,15 @@
+.designLayout,
+.projectStatus,
+.documentsReports,
+.supportCases,
+.notificationsPage,
+.dashboardPayments,
+.paymentTerms {
+  --design-gold: #f0cb81;
+  --design-border: #b7985a40;
+  --design-text: #f4efe8;
+  --design-muted: #d9d2c7;
+  --design-panel: linear-gradient(135deg, #1d1914, #141210 65%, #1a1713);
+  --design-summary: linear-gradient(110deg, #241d13, #191612 45%, #201a12);
+  --design-icon: radial-gradient(ellipse, #554327, #30271b);
+}

@@ -1,0 +1,397 @@
+@import '../components/approvals/DesignLayoutTheme.css';
+
+.projectStatus {
+  container: project-status / inline-size;
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.6vw, 2.5rem);
+  padding-bottom: clamp(2.5rem, 6vw, 5rem);
+  border-radius: 20px;
+  color: var(--design-text);
+  overflow-wrap: anywhere;
+}
+
+.projectStatus p,
+.projectStatus h2,
+.projectStatus h3 {
+  margin: 0;
+}
+
+.projectStatus__heading {
+  display: grid;
+  gap: .55rem;
+  background: radial-gradient(ellipse at 75% 0, #9a652830, transparent 65%);
+}
+
+.projectStatus__heading h2 {
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  font-weight: 750;
+}
+
+.projectStatus__heading > p {
+  color: var(--design-muted);
+}
+
+.projectStatus .projectStatus__breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .25rem;
+  color: inherit;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.projectStatus__summary,
+.projectStatus .projectStagePath,
+.projectStatus__progress,
+.projectStatus .dashboardInfoCard,
+.projectStatus__next,
+.projectStatus .dashboardQuickLinks__item {
+  min-width: 0;
+  border: 1px solid var(--design-border);
+  border-radius: .95rem;
+  background: var(--design-panel);
+}
+
+.projectStatus__summary,
+.projectStatus__next {
+  background: var(--design-summary);
+}
+
+.projectStatus__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding: 1rem clamp(1rem, 2vw, 1.5rem);
+  gap: 1rem;
+}
+
+.projectStatus__summary > div + div {
+  padding-inline-start: clamp(.8rem, 2vw, 2rem);
+  border-inline-start: 1px solid var(--design-border);
+}
+
+.projectStatus__summary p {
+  margin-bottom: .3rem;
+  color: var(--design-gold);
+  font-size: .75rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.projectStatus__summary strong {
+  font-size: clamp(1rem, 1.8vw, 1.5rem);
+  line-height: 1.2;
+}
+
+.projectStatus__summary small {
+  display: block;
+  margin-top: .25rem;
+  color: var(--design-muted);
+}
+
+.projectStatus__project,
+.projectStatus__next {
+  display: flex;
+  align-items: center;
+  gap: clamp(.65rem, 1.6vw, 1.25rem);
+}
+
+.projectStatus__icon,
+.projectStatus .dashboardInfoCard__icon,
+.projectStatus .dashboardQuickLinks__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: .65rem;
+  color: var(--design-gold);
+  background: var(--design-icon);
+  font-size: 1.3rem;
+}
+
+.projectStatus__project .projectStatus__icon {
+  width: clamp(2.75rem, 5vw, 4rem);
+  height: clamp(2.75rem, 5vw, 3.5rem);
+  font-size: 1.65rem;
+}
+
+.projectStatus__summary .projectStatus__badge {
+  display: inline-block;
+  padding: .4rem .8rem;
+  border: 1px solid var(--design-border);
+  border-radius: 999px;
+  background: var(--design-icon);
+  font-size: .9rem;
+}
+
+.projectStatus .projectStagePath {
+  margin: 0;
+  padding-block: 1.25rem;
+}
+
+.projectStatus .projectStagePath__label {
+  color: inherit;
+}
+
+.projectStatus .projectStagePath__step.is-done .projectStagePath__icon {
+  color: #fff;
+  border-color: #82cc64;
+  background: #376f30;
+}
+
+.projectStatus .projectStagePath__step.is-done .projectStagePath__state {
+  color: #96dc78;
+}
+
+.projectStatus .projectStagePath__step.is-active .projectStagePath__icon {
+  color: #19140d;
+  border-color: var(--design-gold);
+  background: var(--design-gold);
+  box-shadow: 0 0 0 3px #f0cb8126;
+}
+
+.projectStatus .projectStagePath__step.is-active .projectStagePath__icon::after {
+  border-color: var(--design-border);
+}
+
+.projectStatus .projectStagePath__step.is-active .projectStagePath__label,
+.projectStatus .projectStagePath__step.is-active .projectStagePath__state {
+  color: var(--design-gold);
+}
+
+.projectStatus .projectStagePath__step.is-upcoming .projectStagePath__icon {
+  color: var(--design-muted);
+  border-color: var(--design-border);
+  background: rgba(255, 255, 255, .07);
+}
+
+.projectStatus .projectStagePath__step.is-upcoming .projectStagePath__state {
+  color: var(--design-muted);
+}
+
+.projectStatus .projectStagePath__connector {
+  background: rgba(255, 255, 255, .22);
+}
+
+.projectStatus .projectStagePath__connector > span {
+  background: linear-gradient(90deg, #79c755 70%, var(--design-gold));
+}
+
+.projectStatus__metrics,
+.projectStatus__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+}
+
+.projectStatus__progress {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-color: var(--design-border);
+}
+
+.projectStatus__progressHeading,
+.projectStatus__progressMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+
+.projectStatus h3 {
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  font-weight: 750;
+}
+
+.projectStatus__progressHeading strong {
+  color: var(--design-gold);
+  font-size: clamp(1.75rem, 3.8vw, 3rem);
+  line-height: 1;
+}
+
+.projectStatus__progress progress {
+  appearance: none;
+  width: 100%;
+  height: .65rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+}
+
+.projectStatus__progress progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, .12);
+}
+
+.projectStatus__progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--design-gold);
+}
+
+.projectStatus__progress progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--design-gold);
+}
+
+.projectStatus__progressMeta {
+  color: var(--design-muted);
+  font-size: .85rem;
+}
+
+.projectStatus__progressMeta span {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.projectStatus__progressMeta svg {
+  flex: none;
+  color: var(--design-gold);
+}
+
+.projectStatus .dashboardInfoCard {
+  padding: .85rem;
+  gap: .75rem;
+}
+
+.projectStatus .dashboardInfoCard__label {
+  color: var(--design-muted);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.projectStatus .dashboardInfoCard__value {
+  color: inherit;
+  font-size: clamp(.95rem, 1.5vw, 1.2rem);
+}
+
+.projectStatus__next {
+  padding: .85rem 1rem;
+  border-color: var(--design-border);
+}
+
+.projectStatus__next h3 {
+  margin-bottom: .2rem;
+  color: var(--design-gold);
+}
+
+.projectStatus__next p {
+  line-height: 1.5;
+}
+
+.projectStatus .dashboardQuickLinksWrap {
+  margin: .4rem 0 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.projectStatus .dashboardQuickLinks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .8rem;
+}
+
+.projectStatus .dashboardQuickLinks__item {
+  padding: .85rem;
+  gap: .6rem;
+  color: inherit;
+}
+
+.projectStatus .dashboardQuickLinks__item:hover {
+  border-color: #b7985a66;
+}
+
+.projectStatus .dashboardQuickLinks__item > svg {
+  flex: none;
+}
+
+.projectStatus .dashboardQuickLinks__copy {
+  min-width: 0;
+}
+
+.projectStatus .dashboardQuickLinks__copy p {
+  margin-top: .2rem;
+  color: var(--design-muted);
+}
+
+.projectStatus .dashboardQuickLinks__profileCta {
+  justify-content: center;
+  width: fit-content;
+  white-space: normal;
+  max-width: 100%;
+  border-radius: .65rem;
+  color: #19140d;
+  background: var(--design-gold);
+}
+
+.projectStatus button:focus-visible {
+  outline: 2px solid var(--design-gold);
+  outline-offset: 3px;
+}
+
+@container project-status (max-width: 980px) {
+  .projectStatus .dashboardQuickLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container project-status (max-width: 760px) {
+  .projectStatus__metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container project-status (max-width: 530px) {
+  .projectStatus__summary,
+.projectStatus__next {
+  background: var(--design-summary);
+}
+
+.projectStatus__summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .8rem;
+  }
+
+  .projectStatus__project {
+    grid-column: 1 / -1;
+    padding-bottom: .8rem;
+    border-bottom: 1px solid var(--design-border);
+  }
+
+  .projectStatus__summary > div:nth-child(2) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .projectStatus .dashboardQuickLinks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .projectStatus .dashboardInfoCard {
+    flex-wrap: wrap;
+  }
+}
+
+@container project-status (max-width: 300px) {
+  .projectStatus__dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.projectStatus .dashboardInfoCard__icon,
+.projectStatus .dashboardQuickLinks__profileCta,
+.projectStatus .dashboardQuickLinks__profileCta:hover {
+  box-shadow: none;
+}
