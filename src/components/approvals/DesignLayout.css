@@ -210,6 +210,8 @@
 .designLayout__externalFile > div { flex: 1 1 6rem; min-width: 0; }
 .designLayout__externalFile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d2c7b6; }
 .designLayout__next strong { color: var(--design-gold); }
+.designLayout__nextHeading { display: flex; align-items: center; gap: .75rem; }
+.designLayout__nextHeading .designLayout__projectIcon { flex: none; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; }
 .designLayout__next button { margin-inline-start: auto; }
 .designLayout button, .designLayout a { min-height: 2.75rem; }
 .designLayout button:hover:not(:disabled), .designLayout a:hover { border-color: var(--design-gold); }

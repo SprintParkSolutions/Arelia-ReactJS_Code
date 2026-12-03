@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FiCalendar, FiCheck, FiCheckCircle, FiClock, FiDatabase, FiLayers, FiTag, FiUser } from 'react-icons/fi'
+import { FiCalendar, FiCheck, FiCheckCircle, FiClock, FiDatabase, FiLayers, FiTag, FiUser, FiZap } from 'react-icons/fi'
 import { BUDGET_SENT, type BudgetDecision, type BudgetReview } from '../../services/budgetReviewApi'
 import type { useBudgetReview } from './useBudgetReview'
 import './DesignApprovals.css'
@@ -104,7 +104,10 @@ function BudgetCard({ budget, state, clientName, onOpenTimeline }: { budget: Bud
     </div>
 
     {completed && <footer className="designLayout__next designLayout__panel">
-      <strong>What's next?</strong>
+      <div className="designLayout__nextHeading">
+        <span className="designLayout__projectIcon"><FiZap aria-hidden="true" /></span>
+        <strong>What's next?</strong>
+      </div>
       <p>The next stage is Payment Terms Approval.</p>
       {onOpenTimeline && <button type="button" onClick={onOpenTimeline}><FiCalendar aria-hidden="true" /> View project timeline</button>}
     </footer>}

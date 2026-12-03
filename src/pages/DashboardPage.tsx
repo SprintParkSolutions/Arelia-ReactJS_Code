@@ -112,6 +112,7 @@ import {
 import "./DashboardPage.css";
 import "./ProjectStatus.css";
 import "./DocumentsReports.css";
+import "./ExploreProject.css";
 import "./SupportCases.css";
 import "./Notifications.css";
 import "./VendorTasks.css";
@@ -1098,6 +1099,22 @@ function QuickLinks({
 }
 
 // Project Status tab: phase timeline, completion percentage, and vendor summary for the active project.
+function ExploreProject({
+  exclude,
+  onNavigate,
+}: {
+  exclude: "status" | "vendor" | "documents";
+  onNavigate: (tab: QuickLinkTarget) => void;
+}) {
+  const headingId = `explore-project-${exclude}`;
+  return (
+    <section className="exploreProject" aria-labelledby={headingId}>
+      <h3 id={headingId}>Explore Your Project</h3>
+      <QuickLinks exclude={exclude} onNavigate={onNavigate} />
+    </section>
+  );
+}
+
 function getProjectProgress(percentage?: number) {
   return Math.min(100, Math.max(0, Math.round(percentage || 0)));
 }
@@ -1231,7 +1248,7 @@ function ProjectStatusTab({
         </div>
       </aside>
 
-      <QuickLinks exclude="status" onNavigate={onNavigate} />
+      <ExploreProject exclude="status" onNavigate={onNavigate} />
     </motion.section>
   );
 }
@@ -1611,7 +1628,7 @@ function VendorTasksTab({
         tasksInfo={modalVendor ? { loading: false, data: taskState[modalVendor.vendorName] } : undefined}
         onClose={() => setActiveVendor(null)}
       />
-      <QuickLinks exclude="vendor" onNavigate={onNavigate} />
+      <ExploreProject exclude="vendor" onNavigate={onNavigate} />
     </section>
   );
 }
@@ -2109,10 +2126,7 @@ function DocumentsTab({
           </div>
         )}
 
-        <section className="documentsReports__explore" aria-labelledby="documents-reports-explore">
-          <h3 id="documents-reports-explore">Explore Your Project</h3>
-          <QuickLinks exclude="documents" onNavigate={onNavigate} />
-        </section>
+        <ExploreProject exclude="documents" onNavigate={onNavigate} />
       </motion.section>
 
       {typeof document !== "undefined"

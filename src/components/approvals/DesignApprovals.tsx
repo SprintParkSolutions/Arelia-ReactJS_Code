@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FiDownload, FiFileText, FiCheckCircle, FiExternalLink, FiBox, FiFolder, FiPlayCircle, FiCalendar, FiUser, FiClock, FiCheck, FiEye } from 'react-icons/fi'
+import { FiDownload, FiFileText, FiCheckCircle, FiExternalLink, FiBox, FiFolder, FiPlayCircle, FiCalendar, FiUser, FiClock, FiCheck, FiEye, FiZap } from 'react-icons/fi'
 import { safeDesignLink, designFileUrl, type Design, type DesignFile } from '../../services/designApprovalsApi'
 import type { useDesignApprovals } from './useDesignApprovals'
 import { ApprovalPdfPreview } from './ApprovalPdfPreview'
@@ -221,7 +221,10 @@ function DesignCard({ contactId, design, state, highlighted, clientName, onOpenT
     </section>
 
     {completed && <footer className="designLayout__next designLayout__panel">
-      <strong>What's Next?</strong>
+      <div className="designLayout__nextHeading">
+        <span className="designLayout__projectIcon"><FiZap aria-hidden="true" /></span>
+        <strong>What's Next?</strong>
+      </div>
       <p>The next stage is Proforma Invoice Approval.</p>
       {onOpenTimeline && <button type="button" onClick={onOpenTimeline}><FiCalendar aria-hidden="true" /> View project timeline</button>}
     </footer>}
