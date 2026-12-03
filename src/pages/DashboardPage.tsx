@@ -1428,6 +1428,8 @@ function VendorTaskModal({
   );
 }
 
+const VENDOR_TASKS_PER_PAGE = 4;
+
 function VendorTasksTab({
   contactId,
   projectId,
@@ -1446,6 +1448,7 @@ function VendorTasksTab({
   const [activeVendor, setActiveVendor] = useState<string | null>(null);
   const [category, setCategory] = useState("");
   const [taskFilter, setTaskFilter] = useState<"recent" | "all" | "due">("recent");
+  const [taskPage, setTaskPage] = useState(0);
   const [taskState, setTaskState] = useState<Record<string, ProjectVendorTasksResponse | null>>({});
 
   useEffect(() => {
@@ -1510,7 +1513,18 @@ function VendorTasksTab({
     return formatTaskStatusKey(task.status) !== "completed" &&
       due >= startOfToday && due < startOfToday + 7 * 86400000;
   });
-  const visibleTasks = taskFilter === "due" ? dueSoon : taskFilter === "all" ? tasks : tasks.slice(0, 4);
+  const pageCount = Math.max(1, Math.ceil(tasks.length / VENDOR_TASKS_PER_PAGE));
+  const currentPage = Math.min(taskPage, pageCount - 1);
+  const pageStart = currentPage * VENDOR_TASKS_PER_PAGE;
+  const pageEnd = Math.min(pageStart + VENDOR_TASKS_PER_PAGE, tasks.length);
+  const visibleTasks = taskFilter === "due"
+    ? dueSoon
+    : taskFilter === "all" ? tasks.slice(pageStart, pageEnd) : tasks.slice(0, 4);
+
+  const changeTaskView = (view: typeof taskFilter) => {
+    setTaskFilter(view);
+    setTaskPage(0);
+  };
   const stats = [
     { label: "Total Tasks", count: tasks.length, icon: FiBriefcase, tone: "total" },
     { label: "Completed", count: completed, icon: FiCheckCircle, tone: "completed" },
@@ -1540,7 +1554,7 @@ function VendorTasksTab({
           label="Vendor Task Category"
           value={selectedCategory}
           options={[{ value: "", label: "All Categories" }, ...categories.map((name) => ({ value: name, label: name }))]}
-          onChange={(value) => { setCategory(value); setTaskFilter("recent"); }}
+          onChange={(value) => { setCategory(value); changeTaskView("recent"); }}
           className="vendorTasks__category"
         />
       </div>
@@ -1548,7 +1562,7 @@ function VendorTasksTab({
       <section className="vendorTasks__overview" aria-labelledby="vendor-overview-title">
         <div className="vendorTasks__sectionHeading">
           <h3 id="vendor-overview-title">Vendor Task Overview</h3>
-          <button type="button" className="vendorTasks__button" onClick={() => setTaskFilter(taskFilter === "all" ? "recent" : "all")}>
+          <button type="button" className="vendorTasks__button" onClick={() => changeTaskView(taskFilter === "all" ? "recent" : "all")}>
             {taskFilter === "all" ? "Show Recent Tasks" : "View All Tasks"} <FiArrowRight aria-hidden="true" />
           </button>
         </div>
@@ -1568,7 +1582,7 @@ function VendorTasksTab({
         <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-list-title">
           <div className="vendorTasks__sectionHeading">
             <h3 id="vendor-task-list-title">{taskFilter === "due" ? "Tasks Due in the Next 7 Days" : taskFilter === "all" ? "All Vendor Tasks" : "Recent Vendor Tasks"}</h3>
-            <button type="button" className="vendorTasks__textButton" onClick={() => setTaskFilter(taskFilter === "recent" ? "all" : "recent")}>
+            <button type="button" className="vendorTasks__textButton" onClick={() => changeTaskView(taskFilter === "recent" ? "all" : "recent")}>
               {taskFilter === "recent" ? "View All" : "Show Recent"} <FiArrowRight aria-hidden="true" />
             </button>
           </div>
@@ -1590,9 +1604,22 @@ function VendorTasksTab({
               })}
             </ul>
           ) : <p className="vendorTasks__empty">No tasks to show in this view.</p>}
+          {taskFilter === "all" && pageCount > 1 && (
+            <nav className="vendorTasks__pagination" aria-label="Vendor task pages">
+              <span role="status">Showing {pageStart + 1}–{pageEnd} of {tasks.length} tasks</span>
+              <div>
+                <button type="button" className="vendorTasks__button" disabled={currentPage === 0} onClick={() => setTaskPage(currentPage - 1)}>
+                  <FiChevronLeft aria-hidden="true" /> Previous
+                </button>
+                <button type="button" className="vendorTasks__button" disabled={currentPage === pageCount - 1} onClick={() => setTaskPage(currentPage + 1)}>
+                  Next <FiChevronRight aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
+          )}
         </section>
 
-        <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-progress-title">
+        <section className="vendorTasks__panel vendorTasks__content vendorTasks__breakdown" aria-labelledby="vendor-task-progress-title">
           <div className="vendorTasks__sectionHeading"><h3 id="vendor-task-progress-title">Vendor Task Breakdown</h3></div>
           <div className="vendorTasks__progress">
             <div className="vendorTasks__ring" style={{ background: chartBackground }}>
@@ -1615,7 +1642,7 @@ function VendorTasksTab({
         </div>
         {dueSoon.length > 0 && (
           <button type="button" className="vendorTasks__button" onClick={() => {
-            setTaskFilter("due");
+            changeTaskView("due");
             document.getElementById("vendor-task-list-title")?.scrollIntoView({ block: "nearest" });
           }}>
             View Details <FiArrowRight aria-hidden="true" />

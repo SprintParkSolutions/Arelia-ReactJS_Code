@@ -164,6 +164,16 @@
   color: #a4edac;
   background: #173520;
 }
+.vendorTasks__breakdown {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.vendorTasks__breakdown .vendorTasks__progress {
+  place-self: center;
+  width: min(100%, 26rem);
+}
+
 .vendorTasks__progress {
   display: grid;
   grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 1fr);
@@ -235,4 +245,26 @@
 @container vendor-tasks (max-width: 20rem) {
   .vendorTasks__stat { grid-template-columns: minmax(0, 1fr); }
   .vendorTasks__progress { grid-template-columns: minmax(0, 1fr); }
+}
+
+.vendorTasks__pagination,
+.vendorTasks__pagination > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+
+.vendorTasks__pagination {
+  justify-content: space-between;
+  padding-top: .75rem;
+  border-top: 1px solid var(--design-border);
+  color: var(--design-muted);
+  font-size: .85rem;
+}
+
+.vendorTasks__pagination button:disabled {
+  opacity: .5;
+  cursor: default;
+  border-color: var(--design-border);
 }
