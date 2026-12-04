@@ -52,7 +52,23 @@ export function SiteVisitPanel({ leadId, visit }: { leadId?: string; visit: Retu
             {!rescheduling ? <div className="siteVisit__actions"><button className="projectDetails__submit" disabled={busy || !appointment?.appointmentDate || !appointment?.appointmentTimeSlot} onClick={() => void respond('Approved')}>{busy ? 'Saving…' : 'Approve'}</button><button disabled={busy} onClick={() => setRescheduling(true)}>Reschedule</button></div>
             : <form onSubmit={event => { event.preventDefault(); void respond('Rescheduled') }}>
               <fieldset disabled={busy}><legend>Choose your preferred appointment</legend><div className="siteVisit__fields">
-                <label htmlFor="visit-date">Preferred date<input id="visit-date" type="date" required min={today()} value={date} onChange={event => { setDate(event.target.value); setSlot('') }} /></label>
+                <label htmlFor="visit-date">
+                  Preferred date
+                  <input
+                    id="visit-date"
+                    type="date"
+                    required
+                    min={today()}
+                    value={date}
+                    onClick={event => {
+                      const input = event.currentTarget
+                      if (input.matches(':disabled') || typeof input.showPicker !== 'function') return
+                      input.showPicker()
+                      event.preventDefault()
+                    }}
+                    onChange={event => { setDate(event.target.value); setSlot('') }}
+                  />
+                </label>
                 <label htmlFor="visit-slot">Preferred time slot<select id="visit-slot" required value={slot} onChange={event => setSlot(event.target.value)}><option value="">{date && !availableSlots.length ? 'No Time Slots Available' : 'Select a time slot'}</option>{availableSlots.map(value => <option key={value}>{value}</option>)}</select></label>
               </div><div className="siteVisit__actions"><button type="submit" className="projectDetails__submit">{busy ? 'Submitting…' : 'Submit reschedule request'}</button><button type="button" onClick={() => setRescheduling(false)}>Cancel</button></div></fieldset>
             </form>}
