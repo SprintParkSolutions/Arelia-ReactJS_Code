@@ -3797,7 +3797,7 @@ export function DashboardPage() {
                             Client Portal
                           </p>
                           <h1 className="dashboardHero__title">
-                            Welcome back
+                            Welcome to Arelia
                             {client?.name ? (
                               <>
                                 ,

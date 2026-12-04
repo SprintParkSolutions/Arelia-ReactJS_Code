@@ -12,6 +12,17 @@ describe('site visit controls', () => {
     await waitFor(() => expect(data.submit).toHaveBeenCalledWith('Approved', '', ''))
     expect(await screen.findByRole('status')).toHaveTextContent('Saved')
   })
+  it('opens the native date picker when the preferred date field is clicked', () => {
+    render(<SiteVisitPanel leadId="lead1" visit={visit()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }))
+    const dateField = screen.getByLabelText('Preferred date')
+    const showPicker = vi.fn()
+    Object.defineProperty(dateField, 'showPicker', { value: showPicker })
+
+    fireEvent.click(dateField)
+
+    expect(showPicker).toHaveBeenCalledTimes(1)
+  })
   it('submits a new date and allowed time slot', async () => {
     const data = visit()
     render(<SiteVisitPanel leadId="lead1" visit={data} />)
