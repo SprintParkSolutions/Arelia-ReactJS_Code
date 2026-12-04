@@ -100,7 +100,6 @@ import {
   type ProjectFile,
   type ProjectImage,
   type ProjectStatusRecord,
-  type ProjectVendor,
   type ProjectVendorTask,
   type ProjectVendorTasksResponse,
   type SupportCaseRecord,
@@ -1253,181 +1252,6 @@ function ProjectStatusTab({
   );
 }
 
-// Modal listing a single vendor's tasks and task-level media (photos/videos/files).
-function VendorTaskModal({
-  vendor,
-  tasksInfo,
-  onClose,
-}: {
-  vendor: ProjectVendor | null;
-  tasksInfo:
-    | { loading: boolean; data: ProjectVendorTasksResponse | null }
-    | undefined;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    if (!vendor) return undefined;
-
-    const originalOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [vendor, onClose]);
-
-  if (typeof document === "undefined") return null;
-
-  const vendorCompletion = vendor
-    ? Math.round(vendor.completionPercentage || 0)
-    : 0;
-
-  return createPortal(
-    <AnimatePresence>
-      {vendor ? (
-        <motion.div
-          className="vendorTaskModal__layer"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <motion.div
-            className="vendorTaskModal__backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          />
-          <div
-            className="vendorTaskModal__viewport"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) onClose();
-            }}
-          >
-            <motion.div
-              className="vendorTaskModal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="vendor-task-modal-title"
-              initial={{ opacity: 0, scale: 0.95, y: 18, filter: "blur(8px)" }}
-              animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, scale: 0.97, y: 10, filter: "blur(6px)" }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="vendorTaskModal__glow" aria-hidden="true" />
-              <button
-                type="button"
-                className="vendorTaskModal__close"
-                aria-label="Close vendor tasks"
-                onClick={onClose}
-              >
-                <FiX aria-hidden="true" />
-              </button>
-
-              <div className="vendorTaskModal__header">
-                <span
-                  className="dashboardVendorCard__avatar"
-                  aria-hidden="true"
-                >
-                  <VendorCategoryIcon category={vendor.vendorCategory} />
-                </span>
-                <div className="vendorTaskModal__headerCopy">
-                  <span className="dashboardVendorCard__badge">
-                    {vendorCompletion >= 100
-                      ? "Completed"
-                      : vendorCompletion >= 60
-                        ? "On Schedule"
-                        : vendorCompletion > 0
-                          ? "Active Phase"
-                          : "Not Started"}
-                  </span>
-                  <h2
-                    id="vendor-task-modal-title"
-                    className="vendorTaskModal__title"
-                  >
-                    {vendor.vendorCategory || "Assigned Work"}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="vendorTaskModal__progress">
-                <div className="dashboardVendorCard__progressMeta">
-                  <span>Progress</span>
-                  <strong>{vendorCompletion}%</strong>
-                </div>
-                <div className="dashboardProgressBar dashboardProgressBar--thin">
-                  <div
-                    className="dashboardProgressBar__fill dashboardProgressBar__fill--neon"
-                    style={{ width: `${vendorCompletion}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="vendorTaskModal__body">
-                {tasksInfo?.loading ? (
-                  <p className="dashboard-loading">Loading tasks...</p>
-                ) : tasksInfo?.data?.tasks.length ? (
-                  <>
-                    {tasksInfo.data.summary ? (
-                      <p className="dashboardVendorCard__tasksSummary">
-                        {tasksInfo.data.summary.completedTasks} of{" "}
-                        {tasksInfo.data.summary.totalTasks} tasks completed
-                      </p>
-                    ) : null}
-                    <ul className="dashboardVendorTaskList">
-                      {tasksInfo.data.tasks.map((task, taskIndex) => {
-                        const statusKey = formatTaskStatusKey(task.status);
-                        return (
-                          <li
-                            key={`${task.taskName}-${taskIndex}`}
-                            className="dashboardVendorTaskList__item"
-                          >
-                            <div className="dashboardVendorTaskList__row">
-                              <span
-                                className={`dashboardVendorTaskList__status is-${statusKey}`}
-                                aria-hidden="true"
-                              />
-                              <strong className="dashboardVendorTaskList__name">
-                                {task.taskName}
-                              </strong>
-                            </div>
-                            <div className="dashboardVendorTaskList__meta">
-                              <span
-                                className={`dashboardVendorTaskList__statusLabel is-${statusKey}`}
-                              >
-                                {task.status || "Not started"}
-                              </span>
-                              {task.dueDate ? (
-                                <span className="dashboardVendorTaskList__date">
-                                  Due {formatDate(task.dueDate)}
-                                </span>
-                              ) : null}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                ) : (
-                  <p className="dashboardVendorCard__tasksEmpty">
-                    No tasks recorded for this vendor yet.
-                  </p>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>,
-    document.body,
-  );
-}
-
 const VENDOR_TASKS_PER_PAGE = 4;
 
 function VendorTasksTab({
@@ -1445,7 +1269,6 @@ function VendorTasksTab({
 }) {
   const [project, setProject] = useState<ProjectStatusRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeVendor, setActiveVendor] = useState<string | null>(null);
   const [category, setCategory] = useState("");
   const [taskFilter, setTaskFilter] = useState<"all" | "due">("all");
   const [taskPage, setTaskPage] = useState(0);
@@ -1531,7 +1354,6 @@ function VendorTasksTab({
     { label: "In Progress", count: inProgress, icon: FiClock, tone: "in-progress" },
     { label: "Pending", count: pending, icon: FiCalendar, tone: "pending" },
   ];
-  const modalVendor = project.vendors.find((vendor) => vendor.vendorName === activeVendor);
 
   return (
     <section className="vendorTasks" aria-labelledby="vendor-tasks-title">
@@ -1578,7 +1400,14 @@ function VendorTasksTab({
       <div className="vendorTasks__columns">
         <section className="vendorTasks__panel vendorTasks__content" aria-labelledby="vendor-task-list-title">
           <div className="vendorTasks__sectionHeading">
-            <h3 id="vendor-task-list-title">{taskFilter === "due" ? "Tasks Due in the Next 7 Days" : "All Vendor Tasks"}</h3>
+            <div>
+              <h3 id="vendor-task-list-title">{taskFilter === "due" ? "Tasks Due in the Next 7 Days" : "All Vendor Tasks"}</h3>
+              {taskFilter === "all" && (
+                <p className="vendorTasks__listHelp">
+                  Looking for a specific type of work? Choose a category from the <strong>Vendor Task Category</strong> filter above.
+                </p>
+              )}
+            </div>
             {taskFilter === "due" && (
               <button type="button" className="vendorTasks__textButton" onClick={() => changeTaskView("all")}>
                 View All Tasks <FiArrowRight aria-hidden="true" />
@@ -1591,13 +1420,10 @@ function VendorTasksTab({
                 const status = formatTaskStatusKey(task.status);
                 return (
                   <li key={`${vendor.vendorName}-${index}`}>
-                    <button type="button" aria-haspopup="dialog" onClick={() => setActiveVendor(vendor.vendorName)}>
-                      <span className="vendorTasks__icon" aria-hidden="true"><VendorCategoryIcon category={vendor.vendorCategory} /></span>
-                      <span className="vendorTasks__taskName"><strong>{task.taskName}</strong><small>{vendor.vendorCategory || "Uncategorized"}</small></span>
-                      <span className={`vendorTasks__badge is-${status}`}>{task.status || "Pending"}</span>
-                      <span className="vendorTasks__date"><FiCalendar aria-hidden="true" /> {formatDate(task.dueDate) || "No due date"}</span>
-                      <FiChevronRight className="vendorTasks__arrow" aria-hidden="true" />
-                    </button>
+                    <span className="vendorTasks__icon" aria-hidden="true"><VendorCategoryIcon category={vendor.vendorCategory} /></span>
+                    <span className="vendorTasks__taskName"><strong>{task.taskName}</strong><small>{vendor.vendorCategory || "Uncategorized"}</small></span>
+                    <span className={`vendorTasks__badge is-${status}`}>{task.status || "Pending"}</span>
+                    <span className="vendorTasks__date"><FiCalendar aria-hidden="true" /> {formatDate(task.dueDate) || "No due date"}</span>
                   </li>
                 );
               })}
@@ -1651,11 +1477,6 @@ function VendorTasksTab({
         </div>
       </div>
 
-      <VendorTaskModal
-        vendor={modalVendor || null}
-        tasksInfo={modalVendor ? { loading: false, data: taskState[modalVendor.vendorName] } : undefined}
-        onClose={() => setActiveVendor(null)}
-      />
       <ExploreProject exclude="vendor" onNavigate={onNavigate} />
     </section>
   );

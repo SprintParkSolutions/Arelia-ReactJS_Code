@@ -134,23 +134,17 @@
 }
 .vendorTasks__content { padding: .9rem 1rem; }
 .vendorTasks__content .vendorTasks__sectionHeading { padding-bottom: .55rem; border-bottom: 1px solid var(--design-border); }
+.vendorTasks__listHelp { margin: .35rem 0 0; color: var(--design-muted); font-size: .85rem; }
 .vendorTasks__list { list-style: none; margin: 0; padding: 0; }
 .vendorTasks__list li + li { border-top: 1px solid var(--design-border); }
-.vendorTasks__list button {
+.vendorTasks__list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: .55rem;
   width: 100%;
   padding: .55rem 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
 }
-.vendorTasks__list button:hover .vendorTasks__taskName strong { color: var(--design-gold); }
 .vendorTasks__taskName { display: grid; min-width: 0; font-size: .9rem; }
 .vendorTasks__taskName small, .vendorTasks__date { color: var(--design-muted); font-size: .78rem; }
 .vendorTasks__date { display: inline-flex; align-items: center; gap: .35rem; }
@@ -237,16 +231,15 @@
     padding: .65rem 0 0;
   }
   .vendorTasks__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vendorTasks__list button {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "icon name arrow" ". status ." ". date .";
+  .vendorTasks__list li {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "icon name" ". status" ". date";
     gap: .3rem .55rem;
   }
   .vendorTasks__list .vendorTasks__icon { grid-area: icon; }
   .vendorTasks__taskName { grid-area: name; }
   .vendorTasks__list .vendorTasks__badge { grid-area: status; }
   .vendorTasks__date { grid-area: date; }
-  .vendorTasks__arrow { grid-area: arrow; }
 }
 @container vendor-tasks (max-width: 20rem) {
   .vendorTasks__stat { grid-template-columns: minmax(0, 1fr); }
