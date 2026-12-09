@@ -21,6 +21,7 @@ export type LoginClientResponse = {
 export type ForgotPasswordResponse = {
   success: boolean
   message?: string
+  requestId?: string
 }
 
 export type PortalClientRecord = { 
@@ -579,6 +580,7 @@ export async function requestPasswordResetOtp(email: string): Promise<ForgotPass
     return {
       success: asBoolean(data?.success) ?? response.ok,
       message: asString(data?.message),
+      requestId: asString(data?.requestId),
     }
   } catch (error) {
     console.error('Error requesting password reset code:', error)
@@ -592,6 +594,7 @@ export async function requestPasswordResetOtp(email: string): Promise<ForgotPass
 export async function verifyPasswordResetOtp(
   email: string,
   otp: string,
+  requestId?: string,
 ): Promise<ForgotPasswordResponse> {
   if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
 
@@ -599,7 +602,7 @@ export async function verifyPasswordResetOtp(
     const response = await fetch(`${FORGOT_PASSWORD_BASE_URL}/verifyOtp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
+      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), requestId }),
     })
     const data = asRecord(await parseResponse(response))
     return {
@@ -619,6 +622,7 @@ export async function confirmPasswordReset(
   email: string,
   otp: string,
   newPassword: string,
+  requestId?: string,
 ): Promise<ForgotPasswordResponse> {
   if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
 
@@ -626,7 +630,7 @@ export async function confirmPasswordReset(
     const response = await fetch(`${FORGOT_PASSWORD_BASE_URL}/reset`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), newPassword }),
+      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), requestId, newPassword }),
     })
     const data = asRecord(await parseResponse(response))
     return {
