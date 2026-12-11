@@ -133,12 +133,19 @@ global without sharing class ProspectLeadLoginRestController {
                 )
                 WITH SYSTEM_MODE
                 ORDER BY CreatedDate DESC
-                LIMIT 1
+                LIMIT 501
             ];
 
             // =========================================================
             // 5. INVALID LOGIN
             // =========================================================
+            // SOQL Text equality is case-insensitive; filter exact Lead passwords before choosing an identity.
+            if (matchingLeads.size() > 500) matchingLeads.clear();
+            for (Integer index = matchingLeads.size() - 1; index >= 0; index--) {
+                Lead candidate = matchingLeads[index];
+                if (!candidate.IsConverted && (candidate.Enter_Password__c == null ||
+                    !candidate.Enter_Password__c.equals(password))) matchingLeads.remove(index);
+            }
             if (matchingLeads.isEmpty()) {
                 RestContext.response.statusCode = 401;
 
