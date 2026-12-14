@@ -4069,54 +4069,6 @@ export function DashboardPage() {
                             </motion.button>
                           )}
                         </div>
-
-                        <motion.div
-                          className="dashboardProjectAside"
-                          variants={fadeUpItem}
-                        >
-                          <div className="dashboardProjectAside__card">
-                            <div className="dashboardProjectAside__row">
-                              <span
-                                className="dashboardProjectAside__icon"
-                                aria-hidden="true"
-                              >
-                                <FiHome />
-                              </span>
-                              <div className="dashboardProjectAside__copy">
-                                <strong>Stay informed</strong>
-                                <p>Real-time document access in one place.</p>
-                                {activeProjectName ? (
-                                  <span className="dashboardProjectAside__scope">
-                                    For {activeProjectName}
-                                  </span>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              className="dashboardProjectAside__link"
-                              onClick={() => handleTabChange("documents")}
-                            >
-                              <span>View all Documents</span>
-                              <FiArrowRight aria-hidden="true" />
-                            </button>
-
-                            <div
-                              className="dashboardProjectAside__divider"
-                              aria-hidden="true"
-                            />
-
-                            <button
-                              type="button"
-                              className="dashboardProjectSpotlight__cta"
-                              onClick={() => handleTabChange("status")}
-                            >
-                              <span>View Project Status</span>
-                              <FiArrowRight aria-hidden="true" />
-                            </button>
-                          </div>
-                        </motion.div>
                       </div>
                       {pendingOverview.count > 0 && <div className="dashboardSnapshotApprovals">{pendingApprovalsPanel}</div>}
                       </>) : pendingApprovalsPanel}
