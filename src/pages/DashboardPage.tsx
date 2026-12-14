@@ -1446,7 +1446,11 @@ function VendorTasksTab({
 
         <div className="vendorTasks__side">
           <section className="vendorTasks__panel vendorTasks__content vendorTasks__breakdown" aria-labelledby="vendor-task-progress-title">
-            <div className="vendorTasks__sectionHeading"><h3 id="vendor-task-progress-title">Vendor Task Breakdown</h3></div>
+            <div className="vendorTasks__sectionHeading">
+              <h3 id="vendor-task-progress-title">
+                {selectedCategory ? `${selectedCategory} Tasks Breakdown` : "Overall Project Completion"}
+              </h3>
+            </div>
             <div className="vendorTasks__progress">
               <div className="vendorTasks__ring" style={{ background: chartBackground }}>
                 <strong title={selectedCategory ? `${selectedCategory} progress` : "Overall project progress"}>{chartProgress}%</strong>
