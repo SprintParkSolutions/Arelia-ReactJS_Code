@@ -41,6 +41,7 @@ export type PortalProject = {
   startDate?: string
   endDate?: string
   description?: string
+  budget?: number
   completionPercentage?: number
 }
 
@@ -373,7 +374,7 @@ function normalizeProjectStatusRecord(rawProject: unknown): ProjectStatusRecord 
       project.Interior_Project_Type__c,
     ),
     weeklyUpdateExternalLink: asString(project.weeklyUpdateExternalLink ?? project.Weekly_Update_External_Link__c),
-    budget: asNumber(project.budget || project.Budget),
+    budget: asNumber(project.budget ?? project.Budget),
     startDate: asString(project.startDate || project.StartDate),
     endDate: asString(project.endDate || project.EndDate),
     completionPercentage: roundPercentage(
@@ -724,8 +725,9 @@ export async function getClientPortalDetails({
         opportunityId: asString(dashboardData.opportunityId || dashboardData.Opportunity__c) ||
           (projectLookup && (dashboardData.projectId || dashboardData.id || projectLookup.id) === projectLookup.id
             ? projectLookup.opportunityId : undefined),
-        status: progress != null ? `Progress: ${progress}%` : 'Active',
+        status: asString(dashboardData.projectStatus || dashboardData.status || dashboardData.Status),
         completionPercentage: progress,
+        budget,
         startDate: asString(dashboardData.startDate),
         endDate: asString(dashboardData.endDate),
         description: budget != null ? `Estimated Budget: Rs ${budget.toLocaleString()}` : undefined,
@@ -737,7 +739,6 @@ export async function getClientPortalDetails({
         id: projectLookup.id,
         name: projectLookup.name || 'Project',
         opportunityId: projectLookup.opportunityId,
-        status: 'Active',
       })
     }
 
