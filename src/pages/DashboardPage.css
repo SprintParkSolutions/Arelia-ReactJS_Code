@@ -2051,8 +2051,7 @@
   margin-top: 1.4rem;
 }
 
-.dashboardProjectSpotlight__meta span,
-.dashboardProjectSpotlight__progress > span {
+.dashboardProjectSpotlight__meta span {
   display: block;
   color: rgba(248, 246, 242, 0.52);
   font-size: 0.66rem;
@@ -2061,8 +2060,7 @@
   text-transform: uppercase;
 }
 
-.dashboardProjectSpotlight__meta strong,
-.dashboardProjectSpotlight__progress > strong {
+.dashboardProjectSpotlight__meta strong {
   display: block;
   margin-top: 0.35rem;
   color: #f8f6f2;
@@ -2071,28 +2069,55 @@
   font-weight: 500;
 }
 
-.dashboardProjectSpotlight__progress {
+.dashboardProjectSpotlight__body {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.dashboardProjectSpotlight__summary {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .dashboardProjectSpotlight__body {
+    display: grid;
+    justify-items: start;
+  }
+}
+
+.dashboardProjectSpotlight__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem clamp(1.25rem, 3vw, 3rem);
   margin-top: 1.4rem;
 }
 
-.dashboardProjectSpotlight__progressBarRow {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 0.75rem;
-}
-
-.dashboardProjectSpotlight__progressBarRow .dashboardProgressBar {
-  flex: 1;
+.dashboardProjectSpotlight__fields .dashboardProjectSpotlight__meta {
   margin-top: 0;
 }
 
-.dashboardProjectSpotlight__percent {
+.dashboardProjectSpotlight__completion {
+  display: inline-grid;
+  place-items: center;
   flex-shrink: 0;
-  color: #e9c176;
-  font-family: var(--font-sans);
-  font-size: 1rem;
-  font-weight: 500;
+  width: clamp(6rem, 12vw, 10rem);
+  aspect-ratio: 1;
+  margin-inline: clamp(1.5rem, 7vw, 6.5rem);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #1a1814 58%, transparent 59%),
+    conic-gradient(#e9c176 var(--project-completion), rgba(255, 255, 255, 0.14) 0);
+  color: #f8f6f2;
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .dashboardProjectSpotlight__completion {
+    margin-inline: 0;
+  }
 }
 
 .dashboardProjectRow {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { buildSupportCaseOptions, findCaseProject, findSupportCaseOption, type SupportCaseOption } from "../utils/supportCaseProjects";
 import { ProjectCompletionConfetti } from "../components/ProjectCompletionConfetti";
 import { claimProjectCompletion, projectCompletionMessage, normalizeProjectCompletionNotification } from "../utils/projectCompletion";
@@ -1176,9 +1177,7 @@ function ProjectStatusTab({
     progress >= 100,
   );
 
-  const budget = statusData.budget == null
-    ? "Not available"
-    : `₹ ${statusData.budget.toLocaleString("en-IN")}`;
+  const budget = formatProjectBudget(statusData.budget);
   const stage = getProjectStage(statusData.projectStatus).label;
 
   return (
@@ -2868,6 +2867,7 @@ export function DashboardPage() {
           id: project.id || project.projectName,
           name: project.projectName,
           status: project.projectStatus,
+          budget: project.budget,
           startDate: project.startDate,
           endDate: project.endDate,
           completionPercentage: project.completionPercentage,
@@ -3945,7 +3945,7 @@ export function DashboardPage() {
                               const isActive = project.id === activeProjectId;
                               const completion =
                                 project.completionPercentage != null
-                                  ? Math.round(project.completionPercentage)
+                                  ? getProjectProgress(project.completionPercentage)
                                   : null;
                               return (
                                 <motion.button
@@ -3975,52 +3975,51 @@ export function DashboardPage() {
                                       <p>Project Overview</p>
                                       <span />
                                     </div>
-                                    <div className="dashboardProjectSpotlight__titleRow">
-                                      <h3>{project.name}</h3>
-                                      <span className="dashboardProjectSpotlight__badge">
-                                        {isActive
-                                          ? "Selected"
-                                          : project.status || "Active"}
-                                      </span>
-                                    </div>
-                                    <p className="dashboardProjectSpotlight__description">
-                                      Access live progress, budget checkpoints,
-                                      milestone updates, and the private project
-                                      archive.
-                                    </p>
-                                    {completion != null ? (
-                                      <div className="dashboardProjectSpotlight__progress">
-                                        <span>Completion</span>
-                                        <strong>
-                                          {completion >= 100
-                                            ? "Completed"
-                                            : "Ongoing"}
-                                        </strong>
-                                        <div className="dashboardProjectSpotlight__progressBarRow">
-                                          <div className="dashboardProgressBar">
-                                            <motion.div
-                                              className="dashboardProgressBar__fill"
-                                              initial={{ width: 0 }}
-                                              animate={{
-                                                width: `${completion}%`,
-                                              }}
-                                              transition={{
-                                                duration: 1,
-                                                ease: [0.22, 1, 0.36, 1],
-                                              }}
-                                            />
-                                          </div>
-                                          <span className="dashboardProjectSpotlight__percent">
-                                            {completion}%
+                                    <div className="dashboardProjectSpotlight__body">
+                                      <div className="dashboardProjectSpotlight__summary">
+                                        <div className="dashboardProjectSpotlight__titleRow">
+                                          <h3>{project.name}</h3>
+                                          <span className="dashboardProjectSpotlight__badge">
+                                            {isActive
+                                              ? "Selected"
+                                              : project.status || "Active"}
                                           </span>
                                         </div>
+                                        <p className="dashboardProjectSpotlight__description">
+                                          Access live progress, budget checkpoints,
+                                          milestone updates, and the private project
+                                          archive.
+                                        </p>
+                                        <div className="dashboardProjectSpotlight__fields">
+                                          <div className="dashboardProjectSpotlight__meta">
+                                            <span>Status</span>
+                                            <strong>{project.status || "Not available"}</strong>
+                                          </div>
+                                          <div className="dashboardProjectSpotlight__meta">
+                                            <span>Project Budget</span>
+                                            <strong>{formatProjectBudget(project.budget)}</strong>
+                                          </div>
+                                          <div className="dashboardProjectSpotlight__meta">
+                                            <span>Start Date</span>
+                                            <strong>{formatDate(project.startDate) ?? "Not available"}</strong>
+                                          </div>
+                                          <div className="dashboardProjectSpotlight__meta">
+                                            <span>Estimated End Date</span>
+                                            <strong>{formatDate(project.endDate) ?? "Not available"}</strong>
+                                          </div>
+                                        </div>
                                       </div>
-                                    ) : (
-                                      <div className="dashboardProjectSpotlight__meta">
-                                        <span>Completion</span>
-                                        <strong>Ongoing</strong>
-                                      </div>
-                                    )}
+                                      {completion != null && (
+                                        <span
+                                          className="dashboardProjectSpotlight__completion"
+                                          role="img"
+                                          aria-label={`Overall project completion: ${completion}%`}
+                                          style={{ "--project-completion": `${completion}%` } as CSSProperties}
+                                        >
+                                          {completion}%
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </motion.button>
                               );
@@ -4062,11 +4061,9 @@ export function DashboardPage() {
                                   archive.
                                 </p>
                                 <div className="dashboardProjectSpotlight__meta">
-                                  <span>Completion</span>
+                                  <span>Status</span>
                                   <strong>
-                                    {resolvedProject?.id
-                                      ? "Ongoing"
-                                      : "No project"}
+                                    {resolvedProject?.id ? "Not available" : "No project"}
                                   </strong>
                                 </div>
                               </div>
@@ -4573,6 +4570,10 @@ function SupportCaseModal({
 }
 
 // Formats an ISO/date string as "DD Mon YYYY"; returns the raw value if it can't be parsed.
+function formatProjectBudget(budget?: number) {
+  return budget == null ? "Not available" : `₹ ${budget.toLocaleString("en-IN")}`;
+}
+
 function formatDate(value?: string) {
   if (!value) return undefined;
   const date = new Date(value);
