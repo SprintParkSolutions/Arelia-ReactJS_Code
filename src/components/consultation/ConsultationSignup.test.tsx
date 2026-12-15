@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConsultationSignup } from './ConsultationSignup'
-import { registerProspect, sendOtp } from '../../services/salesforceApi'
-vi.mock('../../services/salesforceApi', () => ({ registerProspect: vi.fn(), sendOtp: vi.fn() }))
+import { checkProspectSignupEmail, registerProspect, sendOtp } from '../../services/salesforceApi'
+vi.mock('../../services/salesforceApi', () => ({ checkProspectSignupEmail: vi.fn(), registerProspect: vi.fn(), sendOtp: vi.fn() }))
 const { login } = vi.hoisted(() => ({ login: vi.fn() }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ login }) }))
+const checkEmail = vi.mocked(checkProspectSignupEmail)
 const register = vi.mocked(registerProspect)
 const send = vi.mocked(sendOtp)
 const close = vi.fn()
@@ -23,7 +24,7 @@ async function verifySentCode() {
   fireEvent.click(screen.getByRole('button', { name: 'Verify OTP' }))
 }
 function submit() { fireEvent.click(screen.getByRole('button', { name: 'Sign Up' })) }
-beforeEach(() => { vi.clearAllMocks(); send.mockResolvedValue({ success: true }); register.mockResolvedValue({ success: true, leadId: '00Q123' }) })
+beforeEach(() => { vi.clearAllMocks(); checkEmail.mockResolvedValue({ success: true }); send.mockResolvedValue({ success: true }); register.mockResolvedValue({ success: true, leadId: '00Q123' }) })
 afterEach(() => vi.useRealTimers())
 describe('consultation signup', () => {
   it.each(['First Name', 'Last Name'])('blocks digits and special characters in %s', label => {
@@ -105,7 +106,7 @@ describe('consultation signup', () => {
     setup(); fill(); submit()
     expect(screen.getByRole('button', { name: 'Sending OTP…' })).toBeDisabled()
     fireEvent.submit(screen.getByRole('button', { name: 'Sending OTP…' }).closest('form')!)
-    expect(send).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     expect(register).not.toHaveBeenCalled()
     await act(async () => resolve({ success: false }))
   })
@@ -139,6 +140,23 @@ describe('consultation signup', () => {
     expect(register).not.toHaveBeenCalled()
     await verifySentCode()
     await waitFor(() => expect(register).toHaveBeenCalledOnce())
+  })
+  it('shows the duplicate email error from Salesforce below the email field', async () => {
+    const message = 'Custom duplicate email message from Salesforce.'
+    checkEmail.mockResolvedValue({ success: false, errorCode: 'EMAIL_ALREADY_REGISTERED', message })
+    setup(); fill(); submit()
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const emailInput = screen.getByLabelText('Email Address')
+    expect(emailInput).toHaveAccessibleDescription(message)
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(emailInput, { target: { value: 'new@example.com' } })
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+    expect(checkEmail).toHaveBeenCalledExactlyOnceWith('ada@example.com')
+    expect(screen.getByRole('button', { name: 'Sign Up' })).toBeEnabled()
+    expect(screen.queryByLabelText('Enter OTP')).not.toBeInTheDocument()
+    expect(send).not.toHaveBeenCalled()
+    expect(register).not.toHaveBeenCalled()
   })
   it('stays on signup when email sending fails', async () => {
     send.mockResolvedValue({ success: false, message: 'Email could not be sent.' })
