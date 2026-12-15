@@ -1091,6 +1091,21 @@ export type ProspectSignup = {
   confirmPassword: string
 }
 
+export async function checkProspectSignupEmail(email: string): Promise<{ success: boolean; message?: string; errorCode?: string }> {
+  if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
+  try {
+    const response = await fetch(`${REGISTRATION_BASE_URL}/leads?checkEmail=true`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    })
+    const data = asRecord(await parseResponse(response))
+    return { success: response.ok && data?.success === true, message: asString(data?.message), errorCode: asString(data?.errorCode) }
+  } catch {
+    return { success: false, message: 'Unable to connect. Please try again.' }
+  }
+}
+
 export async function registerProspect(values: ProspectSignup): Promise<{ success: boolean; message?: string; leadId?: string }> {
   if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
   try {
