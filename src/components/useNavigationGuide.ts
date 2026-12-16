@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { milestones } from './journeyMilestones'
 
 
@@ -29,15 +29,29 @@ export function guideDescription(index: number, currentStep?: number) {
   }
 }
 
-export function useNavigationGuide(clientId: string, ready: boolean) {
+export function useNavigationGuide(clientId: string, ready: boolean, pending = false, projectId?: string, stage?: number) {
   const key = 'arelia.navigationGuide.' + clientId
   const [session, setSession] = useState(() => ({
     key, index: localStorage.getItem(key) ? -1 : 0,
   }))
   if (session.key !== key) setSession({ key, index: localStorage.getItem(key) ? -1 : 0 })
-  const index = ready && clientId ? session.index : -1
+  // Only gate the initial launch. Background polling must never interrupt a tour.
+  const [startedFor, setStartedFor] = useState('')
+  const waiting = Boolean(ready && clientId && session.index === 0 && startedFor !== key)
+  useEffect(() => {
+    if (!waiting || pending) return
+    const timer = window.setTimeout(() => setStartedFor(key), 350)
+    return () => window.clearTimeout(timer)
+  }, [waiting, pending, key, projectId, stage])
+  useEffect(() => {
+    if (!waiting) return
+    const fallback = window.setTimeout(() => setStartedFor(key), 8000)
+    return () => window.clearTimeout(fallback)
+  }, [waiting, key])
+  const index = ready && clientId && !waiting ? session.index : -1
   const target = steps[index]?.[0]
   function move(index: number) {
+    if (index === 0) setStartedFor(key)
     if (index < 0 || index >= steps.length) {
       index = -1
       try { localStorage.setItem(key, 'done') } catch { /* Keep dismissal for this session. */ }
@@ -49,6 +63,6 @@ export function useNavigationGuide(clientId: string, ready: boolean) {
     tracking: ['tracking', 'status', 'vendor', 'payment', 'documents'].includes(target),
     approvals: target === 'approvals',
     index, move,
-    showLauncher: Boolean(ready && clientId && index < 0),
+    showLauncher: Boolean(ready && clientId && session.index < 0),
   }
 }

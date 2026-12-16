@@ -221,7 +221,7 @@ export default function App({ prerenderStartupLoader = false }: { prerenderStart
                   path="/dashboard"
                   element={
                     <ProtectedRoute>
-                      <DashboardPage />
+                      <DashboardPage bootLoading={isLoading} />
                     </ProtectedRoute>
                   }
                 />
