@@ -24,6 +24,8 @@ import { useProformaNotifications } from "../components/approvals/useProformaNot
 import { ProjectDesignApprovals } from "../components/approvals/ProjectDesignApprovals";
 import { useDesignApprovals } from "../components/approvals/useDesignApprovals";
 import { useDesignNotifications } from "../components/approvals/useDesignNotifications";
+import { NavigationGuide } from "../components/NavigationGuide";
+import { useNavigationGuide } from "../components/useNavigationGuide";
 import { ApprovalNavigation } from "../components/approvals/ApprovalNavigation";
 import type { ApprovalCategory } from "../components/approvals/approvalCategories";
 import { ReviewApprovals } from "../components/approvals/ReviewApprovals";
@@ -2693,8 +2695,8 @@ export function DashboardPage() {
   const { search } = useLocation();
   const { client: authClient, logout } = useAuth();
   const { tab: activeDashboardTab, approval: selectedApproval } = readDashboardSection(search);
-  const [trackingExpanded, setTrackingExpanded] = useState(isProjectTrackingTab(activeDashboardTab));
-  const [approvalsExpanded, setApprovalsExpanded] = useState(activeDashboardTab === "approvals");
+  const [trackingOpen, setTrackingExpanded] = useState(isProjectTrackingTab(activeDashboardTab));
+  const [approvalsOpen, setApprovalsExpanded] = useState(activeDashboardTab === "approvals");
   const [journeyDesignProjectId, setJourneyDesignProjectId] = useState<string>();
   const [highlightDesignId, setHighlightDesignId] = useState<string | null>(null);
   const designApprovals = useDesignApprovals(authClient?.contactId || "");
@@ -2743,8 +2745,17 @@ export function DashboardPage() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [supportCasesRefreshKey, setSupportCasesRefreshKey] = useState(0);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  const [mobileOpen, setIsMobileMenuOpen] = useState(false);
+  const [collapsed, setIsSidebarCollapsed] = useState(true);
+  const guide = useNavigationGuide(authClient?.leadId || authClient?.contactId || "",
+    activeDashboardTab === "profile" && deferredDashboardTab === "profile" && !isLoading && !error);
+  const guideLauncher = guide.showLauncher && (
+    <button type="button" className="guideLaunch" onClick={() => guide.move(0)}>Navigation Guide</button>
+  );
+  const isMobileMenuOpen = mobileOpen || guide.menu;
+  const isSidebarCollapsed = collapsed && !guide.menu;
+  const trackingExpanded = guide.menu ? guide.tracking : trackingOpen;
+  const approvalsExpanded = guide.menu ? guide.approvals : approvalsOpen;
   const sidebarToggleLabel = isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
@@ -3428,6 +3439,8 @@ export function DashboardPage() {
     ? journeyProjects.find(project => project.id === selectedLeadJourneyId || project.siteVisitLeadId === selectedLeadJourneyId)
     : undefined;
 
+  const visibleJourney = selectedLeadJourney ?? journeyProjects.find(project => project.id === activeProjectId) ?? journeyProjects[0];
+
   function selectJourneyProject(id: string) {
     if (projects.some(project => project.id === id)) {
       selectProject(id);
@@ -3443,6 +3456,7 @@ export function DashboardPage() {
 
   return (
     <main className="dashboardPage">
+      {guide.index >= 0 && <NavigationGuide index={guide.index} move={guide.move} currentStep={visibleJourney?.currentStep} />}
       <ProjectCompletionConfetti celebration={completionCelebration} />
       <LogoutModal
         isOpen={showLogoutConfirm}
@@ -3511,6 +3525,7 @@ export function DashboardPage() {
           </button>
 
           <div className="dashboardMobileBar__actions">
+              {guideLauncher}
               <NotificationBell
                 wrapperClassName="dashboardMobileBar__notifications"
                 notifications={visibleNotifications}
@@ -3572,6 +3587,7 @@ export function DashboardPage() {
                   return (
                     <button
                       key={item.id}
+                      data-guide={item.id}
                       type="button"
                       className={`dashboardMobileDrawer__link${isActive ? " is-active" : ""}`}
                       onClick={() => handleTabChange(item.id)}
@@ -3670,6 +3686,7 @@ export function DashboardPage() {
               return (
                 <button
                   key={item.id}
+                  data-guide={item.id}
                   type="button"
                   className={`dashboardRail__link${isActive ? " is-active" : ""}`}
                   title={item.label}
@@ -3714,6 +3731,7 @@ export function DashboardPage() {
             </div>
 
             <div className="dashboardWorkspace__topbarActions">
+              {guideLauncher}
               <NotificationBell
                 notifications={visibleNotifications}
                 isOpen={isNotificationPanelOpen}
@@ -3873,9 +3891,13 @@ export function DashboardPage() {
                       ) : null}
                     </motion.header>
 
-                    <ProjectJourney projects={journeyProjects} selectedId={selectedLeadJourney?.id || activeProjectId}
+                    <ProjectJourney projects={journeyProjects} selectedId={visibleJourney?.id}
                       onSelect={selectJourneyProject}
-                      onOpenProjectDetails={() => handleTabChange("projectDetails")}
+                      onOpenProjectDetails={(journeyLeadId) => {
+                        setAddingProject(false);
+                        setSelectedProjectDetailsLeadId(journeyLeadId);
+                        handleTabChange("projectDetails");
+                      }}
                       onOpenSupervisor={projectLeadId => {
                         setSelectedSupervisorLeadId(projectLeadId);
                         handleTabChange("supervisor");
