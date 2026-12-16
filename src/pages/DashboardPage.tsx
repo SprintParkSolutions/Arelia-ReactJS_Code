@@ -2690,7 +2690,7 @@ function CasesTab({
 // for changes to surface notifications, and renders the active tab
 // (profile, status, vendor, payment, documents, cases) inside the shared
 // nav/notification/account chrome.
-export function DashboardPage() {
+export function DashboardPage({ bootLoading = false }: { bootLoading?: boolean }) {
   const navigate = useNavigate();
   const { search } = useLocation();
   const { client: authClient, logout } = useAuth();
@@ -2747,16 +2747,6 @@ export function DashboardPage() {
   const [supportCasesRefreshKey, setSupportCasesRefreshKey] = useState(0);
   const [mobileOpen, setIsMobileMenuOpen] = useState(false);
   const [collapsed, setIsSidebarCollapsed] = useState(true);
-  const guide = useNavigationGuide(authClient?.leadId || authClient?.contactId || "",
-    activeDashboardTab === "profile" && deferredDashboardTab === "profile" && !isLoading && !error);
-  const guideLauncher = guide.showLauncher && (
-    <button type="button" className="guideLaunch" onClick={() => guide.move(0)}>Navigation Guide</button>
-  );
-  const isMobileMenuOpen = mobileOpen || guide.menu;
-  const isSidebarCollapsed = collapsed && !guide.menu;
-  const trackingExpanded = guide.menu ? guide.tracking : trackingOpen;
-  const approvalsExpanded = guide.menu ? guide.approvals : approvalsOpen;
-  const sidebarToggleLabel = isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isNotificationPanelOpen, setIsNotificationPanelOpen] = useState(false);
   const [highlightDocumentUrl, setHighlightDocumentUrl] = useState<
@@ -3440,6 +3430,24 @@ export function DashboardPage() {
     : undefined;
 
   const visibleJourney = selectedLeadJourney ?? journeyProjects.find(project => project.id === activeProjectId) ?? journeyProjects[0];
+  const journeyPending = Boolean(
+    (contactId && !tracking) ||
+    (authClient?.contactId && !designApprovals.result) ||
+    (leadId && (projectDetails.loading || !supervisor.result || agreementHistory.loading ||
+      !proformaApprovals.result || !budgetReview.result || !paymentReview.result ||
+      projectSiteVisits.some(visit => visit.leadId === visibleJourney?.siteVisitLeadId && visit.loading)))
+  );
+  const guide = useNavigationGuide(authClient?.leadId || authClient?.contactId || "",
+    activeDashboardTab === "profile" && deferredDashboardTab === "profile" && !bootLoading && !isLoading && !error,
+    journeyPending, visibleJourney?.id, visibleJourney?.currentStep);
+  const guideLauncher = guide.showLauncher && (
+    <button type="button" className="guideLaunch" onClick={() => guide.move(0)}>Navigation Guide</button>
+  );
+  const isMobileMenuOpen = mobileOpen || guide.menu;
+  const isSidebarCollapsed = collapsed && !guide.menu;
+  const trackingExpanded = guide.menu ? guide.tracking : trackingOpen;
+  const approvalsExpanded = guide.menu ? guide.approvals : approvalsOpen;
+  const sidebarToggleLabel = isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
 
   function selectJourneyProject(id: string) {
     if (projects.some(project => project.id === id)) {
