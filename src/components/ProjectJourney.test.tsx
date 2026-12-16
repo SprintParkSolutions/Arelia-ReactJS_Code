@@ -104,6 +104,25 @@ test('shows Customer Requirements guidance on hover and opens Customer Requireme
   expect(screen.queryByRole('tooltip')).toBeNull()
   await user.click(trigger)
   expect(openProjectDetails).toHaveBeenCalledOnce()
+  expect(openProjectDetails).toHaveBeenCalledWith(projects[0].id)
+})
+
+test.each(['lead', 'opportunity', 'project'])('opens the fourth journey’s requirements at the %s stage', stage => {
+  const openDetails = vi.fn()
+  const journeys = buildProjectJourneys({
+    projects: stage === 'project' ? [{ id: 'project4', name: 'Loft', opportunityId: 'opp4' }] : [],
+    details: { success: true, message: '', projects: [1, 2, 3, 4].map(n => ({
+      success: true, message: '', projectSubmitted: true, leadId: 'lead' + n,
+      convertedOpportunityId: n === 4 && stage !== 'lead' ? 'opp4' : undefined,
+    })) },
+    visits: [], agreements: [], pending: { groups: [], multipleProjects: true, count: 0 },
+  })
+  render(<ProjectJourney projects={journeys} selectedId={stage === 'project' ? 'project4' : 'lead4'}
+    onSelect={vi.fn()} onOpenProjectDetails={openDetails} onOpenSupervisor={vi.fn()} onOpenSiteVisit={vi.fn()}
+    onOpenDesignApprovals={vi.fn()} onOpenProformaApprovals={vi.fn()} onOpenBudgetApprovals={vi.fn()}
+    onOpenPaymentApprovals={vi.fn()} onOpenPaymentSchedule={vi.fn()} onOpenProjectStatus={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Customer Requirements' }))
+  expect(openDetails).toHaveBeenCalledWith('lead4')
 })
 
 test('the touch help button toggles guidance without opening Customer Requirements', () => {
