@@ -334,6 +334,7 @@ type PortalNotification = {
   timestamp: number;
   read: boolean;
   siteVisitLeadId?: string;
+  storedId?: string;
   documentUrl?: string;
   designId?: string;
   invoiceId?: string;
@@ -2160,6 +2161,16 @@ const notificationFilters = [
 
 type NotificationPageFilter = NotificationCategory | NotificationVisibilityFilter;
 
+function notificationCategory(notification: PortalNotification): NotificationCategory {
+  if (notification.id.startsWith("client-agreement:") || notification.id.startsWith("client-agreement-signed:")) {
+    return "project";
+  }
+  if (notification.type === "siteVisit" && notification.storedId?.startsWith("site-visit:report:")) {
+    return "approvals";
+  }
+  return notificationCategoryByType[notification.type];
+}
+
 function NotificationsTab({
   notifications,
   projectName,
@@ -2180,13 +2191,13 @@ function NotificationsTab({
     all: notifications.length, approvals: 0, project: 0, payments: 0, support: 0, unread: 0,
   };
   for (const notification of notifications) {
-    counts[notificationCategoryByType[notification.type]]++;
+    counts[notificationCategory(notification)]++;
     if (!notification.read) counts.unread++;
   }
 
   const search = query.trim().toLowerCase();
   const filtered = notifications.filter((notification) => {
-    const category = notificationCategoryByType[notification.type];
+    const category = notificationCategory(notification);
     const matchesFilter = activeFilter === "all" ||
       activeFilter === category ||
       (activeFilter === "unread" && !notification.read);
