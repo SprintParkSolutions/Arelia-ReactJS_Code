@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { getAgreementNotice } from '../../services/clientAgreementApi'
 type Entry = { leadId?: string; id: string; type: 'approvals'; opportunityId: string; message: string; timestamp: number; read: boolean; dismissed: boolean }
 const memory = new Map<string, string>()
@@ -21,11 +21,13 @@ export function useAgreementNotifications(leadId: string, projectLeadIds?: strin
   const key = leadId ? 'agreementNotifications:' + leadId : ''
   const raw = useSyncExternalStore(subscribe, () => key ? read(key) : '[]', () => '[]')
   const entries = useMemo(() => parse(raw), [raw])
+  const [checkedProjects, setCheckedProjects] = useState('')
   useEffect(() => {
     if (!key) return
     let active = true
     const ids: string[] = JSON.parse(projectKey)
     const pending = new Set<string>()
+    const unchecked = new Set(ids)
     async function check(projectLeadId: string) {
       if (!active || pending.has(projectLeadId) || document.visibilityState === 'hidden') return
       pending.add(projectLeadId)
@@ -37,7 +39,10 @@ export function useAgreementNotifications(leadId: string, projectLeadIds?: strin
         if (saved.some(n => n.id === id)) return
         write(key, [{ id, leadId: projectLeadId, type: 'approvals', opportunityId: notice.opportunityId,
           message: notice.message, timestamp: Date.now(), read: false, dismissed: false }, ...saved])
-      } finally { pending.delete(projectLeadId) }
+      } finally {
+        pending.delete(projectLeadId)
+        if (active && unchecked.delete(projectLeadId) && !unchecked.size) setCheckedProjects(projectKey)
+      }
     }
     const refresh = () => { ids.forEach(id => { void check(id) }) }
     refresh()
@@ -64,5 +69,6 @@ export function useAgreementNotifications(leadId: string, projectLeadIds?: strin
     opportunityId: entry.opportunityId,
     signed: entry.id.startsWith('client-agreement-signed:'),
   }))
-  return { notifications, milestones, markRead: (id: string) => update(id), markAllRead: () => update(), dismiss: (id: string) => update(id, true) }
+  return { notifications, milestones, loading: Boolean(key && checkedProjects !== projectKey),
+    markRead: (id: string) => update(id), markAllRead: () => update(), dismiss: (id: string) => update(id, true) }
 }

@@ -1,26 +1,9 @@
 import { useId, useState } from 'react'
-import {
-  FiBox, FiCheck, FiCheckCircle, FiChevronLeft, FiChevronRight, FiClipboard,
-  FiCreditCard, FiEdit3, FiFileText, FiFlag, FiList, FiMapPin, FiPieChart, FiTool, FiUserCheck,
-} from 'react-icons/fi'
+import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi'
+import { milestones } from './journeyMilestones'
 import { FaInfoCircle } from 'react-icons/fa'
 import type { PendingItem } from './approvals/pendingApprovalItems'
 import './ProjectJourney.css'
-
-const milestones = [
-  { label: 'Customer Requirements', icon: FiClipboard },
-  { label: 'Meet Your Supervisor', icon: FiUserCheck },
-  { label: 'Site Visit', icon: FiMapPin },
-  { label: '3D Design', icon: FiBox },
-  { label: 'Proforma Invoice', icon: FiFileText },
-  { label: 'Budget Review', icon: FiPieChart },
-  { label: 'Payment Terms', icon: FiList },
-  { label: 'Client Agreement', icon: FiEdit3 },
-  { label: 'Project Initiated', icon: FiFlag },
-  { label: 'First Installment', icon: FiCreditCard },
-  { label: 'Project Execution', icon: FiTool },
-  { label: 'Project Completion', icon: FiCheckCircle },
-]
 
 const milestoneHelp: Record<string, string> = {
   'Customer Requirements': 'Open Customer Requirements in the menu to tell us about your space and what you have in mind for your project.',
@@ -39,6 +22,7 @@ const milestoneHelp: Record<string, string> = {
 export type JourneyProject = {
   id: string
   name?: string
+  convertedProjectName?: string
   currentStep: number
   completionPercentage?: number
   action?: PendingItem
@@ -49,7 +33,7 @@ export function ProjectJourney({ projects, selectedId, onSelect, onOpenProjectDe
   projects: JourneyProject[]
   selectedId?: string | null
   onSelect: (id: string) => void
-  onOpenProjectDetails: () => void
+  onOpenProjectDetails: (leadId: string) => void
   onOpenSupervisor: (leadId?: string) => void
   onOpenSiteVisit: (leadId?: string) => void
   onOpenDesignApprovals: (projectId: string) => void
@@ -70,7 +54,7 @@ export function ProjectJourney({ projects, selectedId, onSelect, onOpenProjectDe
   const journeyComplete = project.currentStep === milestones.length
   const next = milestones[project.currentStep + 1]?.label
   const openMilestone: Partial<Record<string, () => void>> = {
-    'Customer Requirements': onOpenProjectDetails,
+    'Customer Requirements': () => onOpenProjectDetails(project.siteVisitLeadId || project.id),
     'Meet Your Supervisor': () => onOpenSupervisor(project.siteVisitLeadId),
     'Site Visit': () => onOpenSiteVisit(project.siteVisitLeadId),
     '3D Design': () => onOpenDesignApprovals(project.id),
@@ -90,7 +74,7 @@ export function ProjectJourney({ projects, selectedId, onSelect, onOpenProjectDe
       aria-roledescription={multiple ? 'carousel' : undefined}>
       <header className="projectJourney__header">
         <div>
-          <h2 id="project-journey-title">Your Project Journey</h2>
+          <h2 id="project-journey-title">{project.convertedProjectName ? `Your ${project.convertedProjectName} Journey` : 'Your Project Journey'}</h2>
           <p>See what's completed, what needs your attention, and what comes next.</p>
         </div>
         <div className="projectJourney__headerSide">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { FiCheckCircle, FiEye, FiEyeOff, FiUserPlus } from 'react-icons/fi'
-import { registerProspect, sendOtp } from '../../services/salesforceApi'
+import { checkProspectSignupEmail, registerProspect, sendOtp } from '../../services/salesforceApi'
 import { getCountries, getCountryCallingCode, parsePhoneNumber, type Country } from 'react-phone-number-input'
 import countryLabels from 'react-phone-number-input/locale/en'
 import './ConsultationSignup.css'
@@ -77,8 +77,19 @@ export function ConsultationSignup({ onClose }: { onClose: () => void }) {
     pending.current = true
     setBusy(true)
     try {
-      const code = createCode()
       const signupValues = { ...values, email: values.email.trim().toLowerCase(), phone: parsedPhone!.number }
+      const emailCheck = await checkProspectSignupEmail(signupValues.email)
+      if (!mounted.current) return
+      if (!emailCheck.success) {
+        const error = emailCheck.message || 'Unable to check your email address. Please try again.'
+        if (emailCheck.errorCode === 'EMAIL_ALREADY_REGISTERED') {
+          setErrors(current => ({ ...current, email: error }))
+        } else {
+          setMessage(error)
+        }
+        return
+      }
+      const code = createCode()
       const result = await sendOtp(signupValues.email, code)
       if (!mounted.current) return
       if (result.success) {

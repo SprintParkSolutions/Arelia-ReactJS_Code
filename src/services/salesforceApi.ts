@@ -21,6 +21,7 @@ export type LoginClientResponse = {
 export type ForgotPasswordResponse = {
   success: boolean
   message?: string
+  requestId?: string
 }
 
 export type PortalClientRecord = { 
@@ -34,16 +35,19 @@ export type PortalClientRecord = {
 
 export type PortalProject = {
   id: string
+  opportunityId?: string
   name: string
   status?: string
   startDate?: string
   endDate?: string
   description?: string
+  budget?: number
   completionPercentage?: number
 }
 
 export type ContactProjectLookup = {
   id: string
+  opportunityId?: string
   name?: string
   email?: string
   phone?: string
@@ -58,6 +62,7 @@ export type SupportCaseRecord = {
   priority?: string
   category?: string
   createdDate?: string
+  isClosed?: boolean
   projectId?: string
   projectName?: string
 }
@@ -116,6 +121,7 @@ export type ProjectStatusRecord = {
   projectName: string
   projectStatus?: string
   projectType?: string
+  weeklyUpdateExternalLink?: string
   budget?: number
   startDate?: string
   endDate?: string
@@ -143,6 +149,7 @@ export type PaymentTerm = {
 export type SupportCasePayload = {
   contactId: string
   projectId?: string
+  opportunityId?: string
   subject: string
   description: string
   priority: string
@@ -151,6 +158,7 @@ export type SupportCasePayload = {
 }
 
 export type SupportCaseResponse = {
+  caseNumber?: string
   success: boolean
   caseId?: string
   message?: string
@@ -293,6 +301,7 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
     priority: asString(item.priority || item.Priority),
     category: asString(item.category || item.Type),
     createdDate: asString(item.createdDate || item.CreatedDate),
+    isClosed: asBoolean(item.isClosed ?? item.IsClosed),
     projectId: asString(
       item.projectId ||
       item.ProjectId ||
@@ -300,7 +309,8 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
       item.projectLookupId ||
       projectRelation?.id ||
       projectRelation?.projectId ||
-      projectRelation?.Id,
+      projectRelation?.Id ||
+      item.opportunityId,
     ),
     projectName: asString(
       item.projectName ||
@@ -311,7 +321,8 @@ function normalizeSupportCaseRecord(rawCase: unknown): SupportCaseRecord | undef
       projectRelation?.Name ||
       projectRelation?.name ||
       projectRelation?.projectName ||
-      projectRelation?.Project_Name__c,
+      projectRelation?.Project_Name__c ||
+      item.opportunityName,
     ),
   }
 }
@@ -362,7 +373,8 @@ function normalizeProjectStatusRecord(rawProject: unknown): ProjectStatusRecord 
       project.interiorProjectType ||
       project.Interior_Project_Type__c,
     ),
-    budget: asNumber(project.budget || project.Budget),
+    weeklyUpdateExternalLink: asString(project.weeklyUpdateExternalLink ?? project.Weekly_Update_External_Link__c),
+    budget: asNumber(project.budget ?? project.Budget),
     startDate: asString(project.startDate || project.StartDate),
     endDate: asString(project.endDate || project.EndDate),
     completionPercentage: roundPercentage(
@@ -430,6 +442,7 @@ function normalizeContactProjectLookup(rawProject: unknown): ContactProjectLooku
   return {
     id,
     name: asString(project.projectName || project.name || project.Name),
+    opportunityId: asString(project.opportunityId ?? project.OpportunityId ?? project.Opportunity__c),
   }
 }
 
@@ -568,6 +581,7 @@ export async function requestPasswordResetOtp(email: string): Promise<ForgotPass
     return {
       success: asBoolean(data?.success) ?? response.ok,
       message: asString(data?.message),
+      requestId: asString(data?.requestId),
     }
   } catch (error) {
     console.error('Error requesting password reset code:', error)
@@ -581,6 +595,7 @@ export async function requestPasswordResetOtp(email: string): Promise<ForgotPass
 export async function verifyPasswordResetOtp(
   email: string,
   otp: string,
+  requestId?: string,
 ): Promise<ForgotPasswordResponse> {
   if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
 
@@ -588,7 +603,7 @@ export async function verifyPasswordResetOtp(
     const response = await fetch(`${FORGOT_PASSWORD_BASE_URL}/verifyOtp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
+      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), requestId }),
     })
     const data = asRecord(await parseResponse(response))
     return {
@@ -608,6 +623,7 @@ export async function confirmPasswordReset(
   email: string,
   otp: string,
   newPassword: string,
+  requestId?: string,
 ): Promise<ForgotPasswordResponse> {
   if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
 
@@ -615,7 +631,7 @@ export async function confirmPasswordReset(
     const response = await fetch(`${FORGOT_PASSWORD_BASE_URL}/reset`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), newPassword }),
+      body: JSON.stringify({ email: email.trim(), otp: otp.trim(), requestId, newPassword }),
     })
     const data = asRecord(await parseResponse(response))
     return {
@@ -706,8 +722,12 @@ export async function getClientPortalDetails({
       projects.push({
         id: asString(dashboardData.projectId || dashboardData.id) || projectLookup?.id || '',
         name: dashboardData.projectName,
-        status: progress != null ? `Progress: ${progress}%` : 'Active',
+        opportunityId: asString(dashboardData.opportunityId || dashboardData.Opportunity__c) ||
+          (projectLookup && (dashboardData.projectId || dashboardData.id || projectLookup.id) === projectLookup.id
+            ? projectLookup.opportunityId : undefined),
+        status: asString(dashboardData.projectStatus || dashboardData.status || dashboardData.Status),
         completionPercentage: progress,
+        budget,
         startDate: asString(dashboardData.startDate),
         endDate: asString(dashboardData.endDate),
         description: budget != null ? `Estimated Budget: Rs ${budget.toLocaleString()}` : undefined,
@@ -718,7 +738,7 @@ export async function getClientPortalDetails({
       projects.push({
         id: projectLookup.id,
         name: projectLookup.name || 'Project',
-        status: 'Active',
+        opportunityId: projectLookup.opportunityId,
       })
     }
 
@@ -994,6 +1014,7 @@ export async function createSupportCase(
     return {
       success: asBoolean(data?.success) ?? response.ok,
       caseId: asString(data?.caseId),
+      caseNumber: asString(data?.caseNumber),
       message: asString(data?.message),
     }
   } catch (error) {
@@ -1068,6 +1089,21 @@ export type ProspectSignup = {
   email: string
   password: string
   confirmPassword: string
+}
+
+export async function checkProspectSignupEmail(email: string): Promise<{ success: boolean; message?: string; errorCode?: string }> {
+  if (!BASE_URL) return { success: false, message: getMissingConfigMessage() }
+  try {
+    const response = await fetch(`${REGISTRATION_BASE_URL}/leads?checkEmail=true`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    })
+    const data = asRecord(await parseResponse(response))
+    return { success: response.ok && data?.success === true, message: asString(data?.message), errorCode: asString(data?.errorCode) }
+  } catch {
+    return { success: false, message: 'Unable to connect. Please try again.' }
+  }
 }
 
 export async function registerProspect(values: ProspectSignup): Promise<{ success: boolean; message?: string; leadId?: string }> {

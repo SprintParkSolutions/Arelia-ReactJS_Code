@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>Portal_Signup_Email_Already_Registered</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Portal signup email already registered</shortDescription>
+        <value>This email address is already associated with an existing account. If you want to create a new project, please sign in using new email address.</value>
+    </labels>
+</CustomLabels>

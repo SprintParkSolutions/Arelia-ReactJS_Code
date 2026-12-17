@@ -1,0 +1,138 @@
+.guideLaunch {
+  background: rgb(196 165 113 / 9%);
+  color: #e2c795;
+  border: 1px solid rgb(196 165 113 / 38%);
+  border-radius: 20px;
+  padding: 9px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.guideLaunch:hover { background: rgb(196 165 113 / 17%); }
+body:has(.navigationGuide[open]) { overflow: hidden; }
+.navigationGuide {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+  color: #f3efe8;
+  font-family: inherit;
+  --guide-gold: #dfbf89;
+}
+.navigationGuide::backdrop { background: transparent; }
+.guideSpot {
+  position: absolute;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--guide-gold), 0 0 20px 3px rgb(196 165 113 / 20%),
+    0 0 0 200vmax rgb(3 4 5 / 69%);
+}
+.guideCard {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(368px, 100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 22px;
+  background: linear-gradient(145deg, #24221f, #171819 55%, #141516);
+  border: 1px solid rgb(196 165 113 / 45%);
+  border-radius: 18px;
+  box-shadow: 0 18px 54px #0009, inset 0 1px 0 #ffffff0a;
+  font-size: 14px;
+  line-height: 1.6;
+  color-scheme: dark;
+}
+.guideMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  color: var(--guide-gold);
+}
+.guideMeta svg { font-size: 17px; }
+.guideMeta span {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #c7c1b7;
+}
+.guideProgress { display: flex; gap: 4px; margin: 13px 0 19px; }
+.guideProgress span { flex: 1; height: 3px; background: #ffffff20; border-radius: 4px; }
+.guideProgress .filled { background: var(--guide-gold); }
+.guideCard h2 {
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  margin: 0 0 8px;
+  color: #faf6ee;
+  text-wrap: balance;
+}
+.guideCard p { margin: 0; font: inherit; color: #d0ccc5; }
+.guideCard footer {
+  display: flex;
+  gap: 6px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff16;
+}
+.guideCard button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: #eee7db;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+  border: none;
+  border-radius: 24px;
+}
+.guideCard button svg { font-size: 16px; }
+.guideCard button:first-child { margin-right: auto; padding-inline: 4px; color: #bdb8b0; }
+.guideCard button:hover { color: var(--guide-gold); }
+.guideCard button:last-child {
+  background: var(--guide-gold);
+  color: #181510;
+  padding-inline: 18px;
+}
+.guideCard button:last-child:hover { background: #efd3a3; }
+.guideCard button:focus-visible, .guideLaunch:focus-visible {
+  outline: 2px solid #f5dfb3;
+  outline-offset: 3px;
+}
+@media (max-width: 390px), (max-height: 600px) {
+  .guideCard { padding: 16px; }
+  .guideCard button { padding-inline: 7px; min-height: 44px; }
+  .guideCard button:last-child { padding-inline: 12px; }
+  .guideProgress { margin: 10px 0 12px; }
+  .guideCard footer { margin-top: 12px; padding-top: 12px; }
+}
+@media (min-width: 769px) {
+  .dashboardMobileDrawer, .dashboardMobileDrawer__backdrop { display: none; }
+}
+@media (max-width: 768px) {
+  .dashboardWorkspace .guideLaunch { display: none; }
+  .dashboardMobileDrawer { max-height: calc(100dvh - 5.6rem); overflow-y: auto; }
+  .guideLaunch { width: 82px; font-size: 12px; padding: 5px; border-radius: 12px; }
+}
+@media (max-width: 460px) {
+  .dashboardMobileBar:has(.guideLaunch) .dashboardMobileBar__brandText { display: none; }
+}

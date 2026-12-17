@@ -65,6 +65,7 @@ export function useProjectSiteVisits(accountId: string | undefined, projects?: P
   }, [accountId])
   const leadIds: string[] = JSON.parse(ids)
   return leadIds.map(leadId => ({ leadId,
+    loading: state.accountId !== accountId || !state.visits[leadId],
     appointment: state.accountId === accountId ? state.visits[leadId]?.appointment ?? null : null,
     report: state.accountId === accountId ? state.visits[leadId]?.report ?? null : null,
     busy: state.accountId === accountId && Boolean(state.visits[leadId]?.busy),
