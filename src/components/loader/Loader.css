@@ -13,9 +13,7 @@
     radial-gradient(circle at 50% 35%, rgba(203, 160, 53, 0.1), transparent 28%),
     radial-gradient(circle at 50% 100%, rgba(203, 160, 53, 0.08), transparent 40%),
     #020202;
-  transition:
-    opacity 0.52s ease,
-    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.8s ease;
 }
 
 .loader--route {
@@ -28,17 +26,7 @@
 
 .loader--complete {
   opacity: 0;
-  transform: scale(1.05); /* Slight scale up on exit feels more immersive */
   pointer-events: none;
-  transition: 
-    opacity 0.8s ease, 
-    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Keep the backdrop opaque until the hidden homepage is revealed. */
-.loader--complete:has(+ .app-shell--booting) {
-  opacity: 1;
-  transform: none;
 }
 
 .loader__grain {
@@ -62,6 +50,11 @@
   flex-direction: column;
   align-items: center;
   gap: 3rem;
+}
+
+.loader--boot.loader--complete .loader__content {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
 }
 
 .loader--route .loader__content {
@@ -93,15 +86,10 @@
   height: auto;
   object-fit: contain;
   z-index: 2;
-  animation: logo-breathe 3s ease-in-out infinite;
 }
 
 .loader--route .loader__logo {
   width: clamp(3rem, 8vw, 4rem);
-}
-
-.loader__logo--launch {
-  animation: logo-launch 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .loader__logo-glow {
@@ -111,7 +99,6 @@
   background: radial-gradient(circle, rgba(212, 175, 55, 0.4) 0%, transparent 70%);
   filter: blur(20px);
   z-index: 1;
-  transition: opacity 0.1s linear;
 }
 
 /* --- Furniture Icons (Original) --- */
@@ -180,7 +167,6 @@
   border-radius: inherit;
   background: #D4AF37; /* Arelia Gold */
   box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
-  transition: width 0.1s linear;
 }
 
 /* Kept your original glow, slightly refined for the thin bar */
@@ -213,30 +199,6 @@
 /* =========================================
    Animations
    ========================================= */
-
-@keyframes logo-breathe {
-  0%, 100% { 
-    transform: scale(1); 
-    filter: brightness(1); 
-  }
-  50% { 
-    transform: scale(1.02); 
-    filter: brightness(1.2); 
-  }
-}
-
-@keyframes logo-launch {
-  0% { 
-    transform: scale(1); 
-    opacity: 1; 
-    filter: blur(0); 
-  }
-  100% { 
-    transform: scale(1.1); 
-    opacity: 0; 
-    filter: blur(10px); 
-  }
-}
 
 @keyframes loader-icon-pulse {
   0%, 100% {
