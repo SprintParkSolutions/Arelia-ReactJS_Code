@@ -1,6 +1,6 @@
 import { BASE_URL, SITE_PATH, asRecord, asString, parseResponse } from './salesforceApi'
 export const PAYMENT_SENT = 'Sent for Client Approval'
-export type PaymentTerm = { id: string; label: string; percentage: number | null; dueDate: string }
+export type PaymentTerm = { id: string; label: string; percentage: number | null; dueDate: string; milestones?: string }
 export type PaymentReview = { leadId?: string; opportunityId: string; opportunityName: string; status: string; clientRemarks: string; canRespond: boolean; terms: PaymentTerm[] }
 export type PaymentResult = { success: boolean; message: string; payment: PaymentReview | null; projects?: { id: string; result: PaymentResult }[] }
 export type PaymentDecision = 'Client Approved' | 'Client Requested Changes'
@@ -33,7 +33,8 @@ export async function getPaymentReview(leadId: string): Promise<PaymentResult> {
       if (!id) return { success: false, message: 'Invalid Payment Term. Please retry.', payment: null }
       terms.push({ id, label: asString(term?.label) || asString(term?.name) || 'Payment Term',
         percentage: typeof term?.percentage === 'number' && Number.isFinite(term.percentage) ? term.percentage : null,
-        dueDate: asString(term?.dueDate) || '' })
+        dueDate: asString(term?.dueDate) || '',
+        milestones: asString(term?.milestones)?.trim() || '' })
     }
     return { success: true, message: '', payment: { leadId,
       opportunityId: asString(p.opportunityId)!, opportunityName: asString(p.opportunityName) || 'Project',
