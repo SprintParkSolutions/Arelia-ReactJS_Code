@@ -11,6 +11,27 @@ function dueDate(value: string) {
   const date = new Date(value + 'T00:00:00')
   return Number.isNaN(date.getTime()) ? 'Not available' : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
 }
+function MilestoneText({ text, label }: { text?: string; label: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  if (!text) return <>—</>
+  const limit = 250
+  const long = text.length > limit
+  const prefix = text.slice(0, limit)
+  const preview = /\S/.test(text.charAt(limit)) ? prefix.replace(/\s+\S*$/, '') : prefix.trimEnd()
+  return <>
+    <div id={id} className="paymentReview__milestones">
+      {long && !expanded ? preview + '…' : text}
+    </div>
+    {long && <button type="button" className="paymentReview__toggle"
+      aria-controls={id} aria-expanded={expanded}
+      aria-label={(expanded ? 'Show less' : 'Read more') + ' for ' + label}
+      onClick={() => setExpanded(value => !value)}>
+      {expanded ? 'Show less' : 'Read more'}
+    </button>}
+  </>
+}
+
 function PaymentCard({ payment, state, clientName, onOpenTimeline }: { payment: PaymentReview; state: State; clientName?: string; onOpenTimeline?: () => void }) {
   const scheduleHeadingId = useId()
   const [mode, setMode] = useState<PaymentDecision | null>(null)
@@ -83,11 +104,12 @@ function PaymentCard({ payment, state, clientName, onOpenTimeline }: { payment: 
       <h4 id={scheduleHeadingId}>Payment schedule</h4>
       {payment.terms.length ? <div className="paymentReview__tableWrap">
         <table className="paymentReview__table" aria-labelledby={scheduleHeadingId}>
-          <thead><tr><th scope="col">Payment Term</th><th scope="col">Percentage</th><th scope="col">Due Date</th></tr></thead>
+          <thead><tr><th scope="col">Payment Term</th><th scope="col">Percentage</th><th scope="col">Due Date</th><th scope="col">Milestones</th></tr></thead>
           <tbody>{payment.terms.map(term => <tr key={term.id}>
             <th scope="row">{term.label}</th>
             <td>{term.percentage == null ? 'Not available' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(term.percentage) + '%'}</td>
             <td>{dueDate(term.dueDate)}</td>
+            <td><MilestoneText text={term.milestones} label={term.label} /></td>
           </tr>)}</tbody>
         </table>
       </div> : <p>No payment terms have been added yet.</p>}

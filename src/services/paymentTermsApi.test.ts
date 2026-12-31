@@ -11,9 +11,9 @@ function mock(data: unknown, status = 200) {
 }
 describe('Payment Terms API', () => {
   it('loads the term, percentage and date and preserves zero percentage', async () => {
-    mock({ success: true, paymentTermsAvailable: true, paymentTerms: { ...raw, terms: [term, { ...term, termId: 'term2', percentage: 0 }] } })
+    mock({ success: true, paymentTermsAvailable: true, paymentTerms: { ...raw, terms: [{ ...term, milestones: 'Design approval' }, { ...term, termId: 'term2', percentage: 0 }] } })
     const result = await getPaymentReview('lead1')
-    expect(result.payment?.terms).toEqual([{ id: 'term1', label: 'Booking', percentage: 25, dueDate: '2026-10-01' }, { id: 'term2', label: 'Booking', percentage: 0, dueDate: '2026-10-01' }])
+    expect(result.payment?.terms).toEqual([{ id: 'term1', label: 'Booking', percentage: 25, dueDate: '2026-10-01', milestones: 'Design approval' }, { id: 'term2', label: 'Booking', percentage: 0, dueDate: '2026-10-01', milestones: '' }])
     expect(result.payment?.canRespond).toBe(true)
   })
   it.each(['Not Sent', 'Sent for Manager Approval', 'Manager Approved', 'Manager Requested Changes'])('hides internal status %s', async status => {

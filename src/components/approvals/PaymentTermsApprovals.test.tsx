@@ -3,14 +3,37 @@ import { describe, expect, it, vi } from 'vitest'
 import { PaymentTermsApprovals } from './PaymentTermsApprovals'
 import { usePaymentNotifications } from './usePaymentNotifications'
 import type { PaymentReview } from '../../services/paymentTermsApi'
-const payment: PaymentReview = { opportunityId: 'opp1', opportunityName: 'Home', status: 'Sent for Client Approval', clientRemarks: '', canRespond: true, terms: [{ id: 'term1', label: 'Booking', percentage: 25, dueDate: '2026-10-01' }] }
+const payment: PaymentReview = { opportunityId: 'opp1', opportunityName: 'Home', status: 'Sent for Client Approval', clientRemarks: '', canRespond: true, terms: [{ id: 'term1', label: 'Booking', percentage: 25, dueDate: '2026-10-01', milestones: 'Design approval' }] }
 const result = { success: true, message: '', payment }
 function state() { return { result, busy: false, retry: vi.fn(), submit: vi.fn().mockResolvedValue({ success: true, message: 'Saved' }) } }
 describe('Payment Terms approval', () => {
+  it.each([250, 251])('checks the milestone preview at %i characters', length => {
+    const milestones = 'Line\n'.repeat(4) + 'a'.repeat(length - 20)
+    const data = state()
+    data.result = { ...result, payment: { ...payment, terms: [{ ...payment.terms[0], milestones }] } }
+    render(<PaymentTermsApprovals leadId="lead1" state={data} />)
+    const toggle = screen.queryByRole('button', { name: 'Read more for Booking' })
+    expect(Boolean(toggle)).toBe(length > 250)
+  })
+  it('expands and collapses long milestones', () => {
+    const milestones = 'Review site measurements. '.repeat(12) + 'Final sign-off'
+    const data = state()
+    data.result = { ...result, payment: { ...payment, terms: [{ ...payment.terms[0], milestones }] } }
+    render(<PaymentTermsApprovals leadId="lead1" state={data} />)
+    const toggle = screen.getByRole('button', { name: 'Read more for Booking' })
+    expect(screen.queryByText(/Final sign-off/)).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByText(/Final sign-off/)).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(toggle)
+    expect(screen.queryByText(/Final sign-off/)).toBeNull()
+  })
   it('displays a schedule and confirms approval', async () => {
     const data = state()
     render(<PaymentTermsApprovals leadId="lead1" state={data} />)
     expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Milestones' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Design approval' })).toBeInTheDocument()
     expect(screen.getByText('Booking')).toBeInTheDocument()
     expect(screen.getByText('25%')).toBeInTheDocument()
     expect(screen.getByText('1 October 2026')).toBeInTheDocument()
