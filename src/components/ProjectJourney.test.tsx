@@ -104,6 +104,25 @@ test('shows Customer Requirements guidance on hover and opens Customer Requireme
   expect(screen.queryByRole('tooltip')).toBeNull()
   await user.click(trigger)
   expect(openProjectDetails).toHaveBeenCalledOnce()
+  expect(openProjectDetails).toHaveBeenCalledWith(projects[0].id)
+})
+
+test.each(['lead', 'opportunity', 'project'])('opens the fourth journey’s requirements at the %s stage', stage => {
+  const openDetails = vi.fn()
+  const journeys = buildProjectJourneys({
+    projects: stage === 'project' ? [{ id: 'project4', name: 'Loft', opportunityId: 'opp4' }] : [],
+    details: { success: true, message: '', projects: [1, 2, 3, 4].map(n => ({
+      success: true, message: '', projectSubmitted: true, leadId: 'lead' + n,
+      convertedOpportunityId: n === 4 && stage !== 'lead' ? 'opp4' : undefined,
+    })) },
+    visits: [], agreements: [], pending: { groups: [], multipleProjects: true, count: 0 },
+  })
+  render(<ProjectJourney projects={journeys} selectedId={stage === 'project' ? 'project4' : 'lead4'}
+    onSelect={vi.fn()} onOpenProjectDetails={openDetails} onOpenSupervisor={vi.fn()} onOpenSiteVisit={vi.fn()}
+    onOpenDesignApprovals={vi.fn()} onOpenProformaApprovals={vi.fn()} onOpenBudgetApprovals={vi.fn()}
+    onOpenPaymentApprovals={vi.fn()} onOpenPaymentSchedule={vi.fn()} onOpenProjectStatus={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Customer Requirements' }))
+  expect(openDetails).toHaveBeenCalledWith('lead4')
 })
 
 test('the touch help button toggles guidance without opening Customer Requirements', () => {
@@ -564,4 +583,29 @@ test('only current and completed milestones can navigate', async () => {
   await user.click(screen.getByRole('button', { name: 'Meet Your Supervisor' }))
   expect(openDetails).toHaveBeenCalledOnce()
   expect(openSupervisor).toHaveBeenCalledWith('lead-kitchen')
+})
+
+test('uses the opportunity name in the journey heading only for the converted project', async () => {
+  const user = userEvent.setup()
+  const journeys = buildProjectJourneys({
+    projects: [],
+    details: { success: true, message: '', projects: [
+      { leadId: 'lead1', success: true, message: '', projectSubmitted: true, convertedOpportunityId: 'opp1' },
+      { leadId: 'lead2', success: true, message: '', projectSubmitted: true },
+    ] },
+    opportunityProjects: [{ id: 'opp1', name: 'Kitchen Renovation' }],
+    visits: [], agreements: [],
+    pending: { groups: [], multipleProjects: true, count: 0 },
+  })
+  function Carousel() {
+    const [selectedId, setSelectedId] = useState('lead1')
+    return <ProjectJourney projects={journeys} selectedId={selectedId} onSelect={setSelectedId}
+      onOpenProjectDetails={vi.fn()} onOpenSupervisor={vi.fn()} onOpenSiteVisit={vi.fn()}
+      onOpenDesignApprovals={vi.fn()} onOpenProformaApprovals={vi.fn()} onOpenBudgetApprovals={vi.fn()}
+      onOpenPaymentApprovals={vi.fn()} onOpenPaymentSchedule={vi.fn()} onOpenProjectStatus={vi.fn()} />
+  }
+  render(<Carousel />)
+  expect(screen.getByRole('heading', { name: 'Your Kitchen Renovation Journey' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Next project' }))
+  expect(screen.getByRole('heading', { name: 'Your Project Journey' })).toBeInTheDocument()
 })

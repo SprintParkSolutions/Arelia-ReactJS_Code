@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Login } from './Login'
-import { loginClient } from '../api'
+import { confirmPasswordReset, loginClient, requestPasswordResetOtp, verifyPasswordResetOtp } from '../api'
 import { loginProspect } from '../services/salesforceApi'
 
 vi.mock('../api', () => ({
@@ -58,4 +58,32 @@ describe('unified login', () => {
     expect(loginProspect).toHaveBeenCalledOnce()
     expect(loginClient).toHaveBeenCalledOnce()
   })
+})
+it('uses the same account reset request for verification and password update', async () => {
+  const email = 'hello@example.com'
+  const otp = '123456'
+  const requestId = 'a'.repeat(64)
+  const newPassword = 'Updated456!'
+  vi.mocked(requestPasswordResetOtp).mockResolvedValue({
+    success: true,
+    message: 'If your email identifies a portal account, a verification code has been sent.',
+    requestId,
+  })
+  vi.mocked(verifyPasswordResetOtp).mockResolvedValue({ success: true })
+  vi.mocked(confirmPasswordReset).mockResolvedValue({ success: true })
+  setup('/login')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: email } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send Verification Code' }))
+  fireEvent.change(await screen.findByLabelText('Verification Code'), { target: { value: otp } })
+  fireEvent.click(screen.getByRole('button', { name: 'Verify Code' }))
+  fireEvent.change(await screen.findByLabelText('New Password'), { target: { value: newPassword } })
+  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: newPassword } })
+  fireEvent.click(screen.getByRole('button', { name: 'Update Password' }))
+
+  expect(await screen.findByText('Your password has been updated. You can now log in.')).toBeInTheDocument()
+  expect(requestPasswordResetOtp).toHaveBeenCalledWith(email)
+  expect(verifyPasswordResetOtp).toHaveBeenCalledWith(email, otp, requestId)
+  expect(confirmPasswordReset).toHaveBeenCalledWith(email, otp, newPassword, requestId)
 })

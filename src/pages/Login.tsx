@@ -30,6 +30,8 @@ export function Login() {
   const [forgotStep, setForgotStep] = useState<ForgotPasswordStep>('closed')
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotOtp, setForgotOtp] = useState('')
+  const [forgotRequestId, setForgotRequestId] = useState<string>()
+  const [forgotResendAt, setForgotResendAt] = useState(0)
   const [forgotNewPassword, setForgotNewPassword] = useState('')
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('')
   const [forgotShowPassword, setForgotShowPassword] = useState(false)
@@ -46,6 +48,12 @@ export function Login() {
       navigate('/dashboard', { replace: true })
     }
   }, [isAuthenticated, navigate])
+
+  useEffect(() => {
+    if (!forgotResendAt) return
+    const timer = window.setTimeout(() => setForgotResendAt(0), Math.max(0, forgotResendAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [forgotResendAt])
 
   const validate = () => {
     if (!email.trim() || !password.trim()) {
@@ -79,6 +87,7 @@ export function Login() {
     setForgotStep('closed')
     setForgotEmail('')
     setForgotOtp('')
+    setForgotRequestId(undefined)
     setForgotNewPassword('')
     setForgotConfirmPassword('')
     setForgotError('')
@@ -107,6 +116,8 @@ export function Login() {
     if (response.success) {
       setForgotStep('sent')
       setForgotOtp('')
+      setForgotRequestId(response.requestId)
+      setForgotResendAt(response.requestId ? Date.now() + 60_000 : 0)
       setForgotMessage(
         response.message || 'A verification code has been sent to your email.',
       )
@@ -126,7 +137,7 @@ export function Login() {
     setForgotLoading(true)
     setForgotError('')
 
-    const response = await verifyPasswordResetOtp(forgotEmail.trim(), forgotOtp)
+    const response = await verifyPasswordResetOtp(forgotEmail.trim(), forgotOtp, forgotRequestId)
 
     if (response.success) {
       setForgotNewPassword('')
@@ -156,6 +167,7 @@ export function Login() {
       forgotEmail.trim(),
       forgotOtp,
       forgotNewPassword,
+      forgotRequestId,
     )
 
     if (response.success) {
@@ -389,10 +401,7 @@ export function Login() {
                   {forgotStep === 'request' ? (
                     "Enter your account email and we'll send you a verification code."
                   ) : forgotStep === 'sent' ? (
-                    <>
-                      We sent a 6-digit code to <strong>{forgotEmail}</strong>. Enter it below to
-                      continue.
-                    </>
+                    forgotMessage
                   ) : forgotStep === 'newPassword' ? (
                     'Create a new password for your account.'
                   ) : (
@@ -542,7 +551,7 @@ export function Login() {
                       type="button"
                       className="loginForm__forgot"
                       onClick={handleSendResetCode}
-                      disabled={forgotLoading}
+                      disabled={forgotLoading || Boolean(forgotResendAt)}
                     >
                       Resend code
                     </button>
@@ -558,7 +567,7 @@ export function Login() {
                     </button>
                   ) : null}
                   {forgotStep !== 'done' ? (
-                    <button type="button" className="loginForm__forgot" onClick={closeForgotPanel}>
+                    <button type="button" className="loginForm__forgot" onClick={closeForgotPanel} disabled={forgotLoading}>
                       Back to Login
                     </button>
                   ) : null}

@@ -1,0 +1,81 @@
+.resumePortal {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+.resumePortal__card {
+  width: min(100%, 28rem);
+  padding: clamp(1.75rem, 6vw, 3.25rem);
+  border: 1px solid rgba(232, 210, 176, 0.24);
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at top, #2b241a 0%, #171513 58%);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.5);
+  color: #f8f5ef;
+  text-align: center;
+}
+
+.resumePortal__logo {
+  display: block;
+  width: clamp(7rem, 20vw, 9rem);
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.resumePortal p {
+  margin: 0;
+  color: #d3c9bd;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.resumePortal__continue,
+.resumePortal__logout {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.resumePortal__continue {
+  margin-top: 1.75rem;
+  background: #e4bf84;
+  color: #21180e;
+}
+
+.resumePortal__logout {
+  width: 100%;
+  margin-top: 0.625rem;
+  border: 1px solid rgba(232, 210, 176, 0.28);
+  background: transparent;
+  color: #f8f5ef;
+  cursor: pointer;
+}
+
+.resumePortal__logout:hover {
+  background: rgba(232, 210, 176, 0.1);
+}
+
+.resumePortal__continue svg,
+.resumePortal__logout svg {
+  flex: none;
+}
+
+.resumePortal__continue:hover {
+  background: #efd09f;
+}
+
+.resumePortal__continue:focus-visible,
+.resumePortal__logout:focus-visible {
+  outline: 2px solid #efd09f;
+  outline-offset: 4px;
+}

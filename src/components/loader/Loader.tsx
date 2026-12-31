@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './Loader.css'
 
 type LoaderProps = {
@@ -25,17 +25,13 @@ export function Loader({ onComplete, variant = 'boot', title = 'Loading private 
     let animationFrame = 0
     let completionTimer = 0
     const startTime = performance.now()
-    let lastProgressUpdate = startTime
 
     const animate = (timestamp: number) => {
-      const elapsed = timestamp - startTime
+      const elapsed = Math.max(0, timestamp - startTime)
       const rawProgress = Math.min(elapsed / durationMs, 1)
       const easedProgress = easeInOutCubic(rawProgress) * 100
 
-      if (rawProgress === 1 || timestamp - lastProgressUpdate >= 75) {
-        lastProgressUpdate = timestamp
-        setProgress(easedProgress)
-      }
+      setProgress(easedProgress)
 
       if (rawProgress < 1) {
         animationFrame = window.requestAnimationFrame(animate)
@@ -54,7 +50,7 @@ export function Loader({ onComplete, variant = 'boot', title = 'Loading private 
     }
   }, [durationMs, onComplete])
 
-  const roundedProgress = useMemo(() => Math.round(progress), [progress])
+  const roundedProgress = Math.floor(progress)
 
   return (
     <div
@@ -68,7 +64,7 @@ export function Loader({ onComplete, variant = 'boot', title = 'Loading private 
           <img
             src="/images/Logos/Arelia_Logo.webp"
             alt="Arelia Loading"
-            className={`loader__logo ${isComplete ? 'loader__logo--launch' : ''}`}
+            className="loader__logo"
             decoding="async"
             fetchPriority="high"
           />
